@@ -111,7 +111,7 @@ export default function NativeVoiceCapture({
     return (
       <Text style={{ fontSize: 12, color: "#587068" }}>
         Native microphone capture requires verified sign-in and configured
-        Gemini transcription. Type the destination meanwhile.
+        AI transcription. Type the destination meanwhile.
       </Text>
     );
   const btn = (label: string, fn: () => void) => (
@@ -132,7 +132,7 @@ export default function NativeVoiceCapture({
     <View style={{ gap: 8 }}>
       <Text style={{ fontSize: 12, color: "#587068" }}>
         Record up to 14 seconds. Audio remains in temporary cache until you
-        explicitly send it to Gemini for transcription; provider retention terms
+        explicitly send it to the configured AI provider (OpenAI by default, or Gemini) for transcription; provider retention terms
         apply. No background recording.
       </Text>
       {state === "idle" && btn("Record voice", start)}

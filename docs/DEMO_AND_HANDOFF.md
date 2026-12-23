@@ -15,7 +15,7 @@ npm run web
 Open the URL printed by Expo. The production export in dist is static and requires an SPA fallback for client routes. A previous online load is required for offline app-shell caching. Do not use an earlier browser cache as evidence of a new build.
 
 ## Demo story (synthetic routes only)
-1. Open the passenger home and choose the voice/text destination flow. Confirm the exact destination; use the manual text fallback when Gemini is not configured.
+1. Open the passenger home and choose the voice/text destination flow. Confirm the exact destination; use the manual text fallback when the AI provider is not configured.
 2. Set budget to PKR 150 and arrival time to 60 minutes. Set preference to balanced. Select a two-bus synthetic route.
 3. Start journey; simulate arriving at the stop, then select any matching bus and tap I'm waiting twice. Count remains one.
 4. Open Driver demo. Show the aggregate count, then simulate movement. Disconnect and show last-known data, not live position. Reconnect.
@@ -25,7 +25,7 @@ Open the URL printed by Expo. The production export in dist is static and requir
 
 ## Real service configuration (not part of synthetic demonstration)
 - A dedicated Supabase development project, migrations applied in order, public URL and public anon/publishable key configured via EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY. Never paste service role keys into the Expo bundle.
-- Server secrets for voice intent/transcription: GEMINI_API_KEY and configured supported model(s). Audio requires explicit send consent. No audio/voice verification until actual devices and endpoints are tested.
+- Server secrets for voice intent/transcription: AI_PROVIDER=openai (default), OPENAI_API_KEY, OPENAI_INTENT_MODEL and OPENAI_AUDIO_MODEL; Gemini optional. Audio requires explicit send consent. No audio/voice verification until actual devices and endpoints are tested.
 - Licensed or operator-verified route stops, schedules, fares and shared routes, verified before real journeys. No claim of actual Karachi routes from the synthetic fixture.
 - Android SDK/development build, actual phones, location permissions, active shift tests, network loss/reconnect and lock-screen GPS verification. Native project generation alone does not produce an installable APK.
 - Confirm organizer submission deadline and AI/prebuilt-code rules before submitting. Do not upload secrets, personal recordings, or production passenger data.

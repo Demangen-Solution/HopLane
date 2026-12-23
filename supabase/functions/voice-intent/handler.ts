@@ -5,11 +5,11 @@ import {
   validateTranscript,
 } from "../_shared/voiceIntent.ts";
 
-export type Config = {
+import { providerConfigured, type AiProviderConfig } from "../_shared/aiProvider.ts";
+
+export type Config = AiProviderConfig & {
   supabaseUrl: string;
   supabaseKey: string;
-  geminiKey: string;
-  geminiModel: string;
   allowedOrigins: string[];
 };
 
@@ -65,8 +65,7 @@ export function createHandler(
     if (
       !config.supabaseUrl ||
       !config.supabaseKey ||
-      !config.geminiKey ||
-      !/^gemini-[a-zA-Z0-9.-]+$/.test(config.geminiModel)
+      !providerConfigured(config)
     )
       return reply(503, { error: "Voice extraction is not configured." });
     if (
@@ -129,8 +128,32 @@ export function createHandler(
         return reply(401, { error: "Sign-in required." });
       if (!allowed(user.id))
         return reply(429, { error: "Please try again later." });
-      // Only the transcript is sent to Gemini. No access token, user ID or
-      // account/location metadata is forwarded.
+      // Only the transcript is sent to the configured AI provider.
+      // Never forward user token, account information or location metadata.
+      if (config.provider === "openai") {
+        const result = await transport("https://api.openai.com/v1/responses", {
+          method: "POST",
+          headers: {"Content-Type":"application/json", Authorization:"Bearer "+config.openaiKey},
+          redirect:"error", signal:AbortSignal.timeout(12000),
+          body:JSON.stringify({
+            model:config.openaiModel,store:false,
+            instructions:instruction,
+            input:[{role:"user",content:JSON.stringify({transcript})}],
+            text:{format:{type:"json_schema",name:"travel_intent",strict:true,schema:outputSchema}},
+            max_output_tokens:512,
+          }),
+        });
+        if (!result.ok) throw new Error("Provider unavailable.");
+        const data = await result.json();
+        if (data?.status !== "completed" || !Array.isArray(data.output)) throw new Error("Incomplete output.");
+        const parts = data.output.filter((item:{type?:unknown;role?:unknown})=>item.type==="message"&&item.role==="assistant").flatMap((item:{status?:unknown;content?:unknown})=>{
+          if(item.status!=="completed"||!Array.isArray(item.content))throw new Error("Incomplete message.");
+          return item.content;
+        });
+        if(parts.length!==1||parts[0]?.type!=="output_text"||typeof parts[0].text!=="string")throw new Error("Unexpected output.");
+        const intent=validateIntent(JSON.parse(parts[0].text),transcript);
+        return reply(200,{intent,requiresConfirmation:true});
+      }
       const result = await transport(
         "https://generativelanguage.googleapis.com/v1beta/models/" +
           config.geminiModel +
@@ -139,7 +162,7 @@ export function createHandler(
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "x-goog-api-key": config.geminiKey,
+            "x-goog-api-key": config.geminiKey!,
           },
           signal: AbortSignal.timeout(12000),
           redirect: "error",

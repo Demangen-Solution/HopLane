@@ -9,7 +9,7 @@
 6. Admin manages validated buses, assignments, stops, routes, fare estimates, alerts and reward settings. No external provider account linking, payments, ad SDK, or live ride booking in hackathon scope.
 
 ## Stack and architecture
-Expo React Native + TypeScript + Expo Router, web build via React Native Web. MapLibre native & web adapters, Expo Location with native foreground service. Supabase Auth, PostgreSQL/PostGIS, RLS, server-side RPC/edge functions, Realtime scoped by active route. Gemini only through protected server endpoint (no embedded API key); voice/text fallback. Native SQLite/secure token storage; web IndexedDB/cache. Route data cached and versioned; offline map only if tiles license allows download. Offline playback/ETA labelled estimate or data unavailable. Demo simulation explicitly labeled.
+Expo React Native + TypeScript + Expo Router, web build via React Native Web. MapLibre native & web adapters, Expo Location with native foreground service. Supabase Auth, PostgreSQL/PostGIS, RLS, server-side RPC/edge functions, Realtime scoped by active route. OpenAI (default) or configured Gemini only through protected server endpoint (no embedded API key); voice/text fallback. Native SQLite/secure token storage; web IndexedDB/cache. Route data cached and versioned; offline map only if tiles license allows download. Offline playback/ETA labelled estimate or data unavailable. Demo simulation explicitly labeled.
 
 ## Data model
 profiles(id=auth uid, display_name, role); routes(id,name,direction,source,verified_at); stops(id,name,location); route_stops(route_id,stop_id,sequence,distance_along_route); service_windows(route_id,days,start,end); fare_rules(route_id,amount_pkr,source,verified_at); vehicles(id,route_id,label,verified); driver_assignments(driver_id,vehicle_id,active); shifts(id,vehicle_id,driver_id,start,end,status); vehicle_positions(shift_id,location,speed,heading,accuracy,observed_at,received_at); trips(id,passenger_id,origin,destination,budget,arrival_by,comfort,status,version); trip_legs(id,trip_id,sequence,kind,route_id,boarding_stop,alighting_stop,status); waiting_intents(id,trip_id,leg_id,stop_id,route_id,direction,vehicle_id nullable,state,expires_at); reward_ledger(id,passenger_id,trip_id,points,unique trip id); share_tokens(id,trip_id,token_hash,expires_at,revoked_at); audit_events(id,actor_id,action,entity_id,time). RLS default deny, server verifies driver/shift/route, no public raw passenger GPS. Public bus view field whitelist and current shift only. Reward/boarding transitions transactional/idempotent.
@@ -20,7 +20,7 @@ profiles(id=auth uid, display_name, role); routes(id,name,direction,source,verif
 03 feat/auth: normal signup/login, verified driver assignment, admin permission checks.
 04 feat/route-data: sourced stops, route directions, fares and data validation; explicitly simulated fixtures separate.
 05 feat/route-engine: graph routing, transfers, budget/time/comfort ranking, no-route and inaccessible data cases.
-06 feat/voice-intent: Gemini server endpoint, text fallback, confirm exact destination and prefs, validation.
+06 feat/voice-intent: Configured AI server endpoint, text fallback, confirm exact destination and prefs, validation.
 07 feat/passenger-planner: location permission/manual origin, destination, option cards and route details.
 08 feat/maps-navigation: mobile/web map adapters, trip state machine, walks/transfers/arrival, manual correction.
 09 feat/driver-session: verified assignment, foreground GPS start/stop and shift expiry (two device test).

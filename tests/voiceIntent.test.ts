@@ -41,6 +41,7 @@ test("strict transcript-grounded extraction accepts Urdu and rejects hallucinate
   assert.throws(() => validateTranscript("x".repeat(1001)));
 });
 const config = {
+  provider:"gemini",
   supabaseUrl: "https://project.test",
   supabaseKey: "public",
   geminiKey: "server-secret",
