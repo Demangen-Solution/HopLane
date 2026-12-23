@@ -1,0 +1,279 @@
+import * as Location from "expo-location";
+import * as TaskManager from "expo-task-manager";
+import * as SecureStore from "expo-secure-store";
+import { AppState, PermissionsAndroid, Platform } from "react-native";
+import type { StartTracking } from "./driverTracking";
+import {
+  latestFresh,
+  shiftActive,
+  type Position,
+  type Shift,
+} from "./position";
+import {
+  publishPosition,
+  readShiftLease,
+  trackingRpc,
+  RpcError,
+  type TrackingAuth,
+} from "./rpc";
+
+const TASK = "hoplane-driver-tracking-v1";
+const STORAGE = "hoplane-driver-shift-v1";
+type Stored = {
+  shift: Shift;
+  active: boolean;
+  auth: TrackingAuth;
+  queued: Position | null;
+  lastSentAt: number | null;
+  error: string | null;
+};
+async function load(): Promise<Stored | null> {
+  const raw = await SecureStore.getItemAsync(STORAGE);
+  return raw ? (JSON.parse(raw) as Stored) : null;
+}
+const save = (v: Stored) =>
+  SecureStore.setItemAsync(STORAGE, JSON.stringify(v));
+const clear = () => SecureStore.deleteItemAsync(STORAGE);
+
+let serial = Promise.resolve();
+function serialized<T>(work: () => Promise<T>): Promise<T> {
+  const result = serial.then(work);
+  serial = result.then(
+    () => {},
+    () => {},
+  );
+  return result;
+}
+async function stopOS() {
+  if (await Location.hasStartedLocationUpdatesAsync(TASK)) {
+    await Location.stopLocationUpdatesAsync(TASK);
+  }
+}
+async function endSession(session: Stored | null) {
+  // Invalidate first so even callbacks queued by the OS cannot publish again.
+  if (session)
+    await save({
+      ...session,
+      active: false,
+      queued: null,
+      error: "Shift stopped locally; server confirmation pending.",
+    });
+  else await clear();
+  await stopOS();
+  if (session) {
+    await trackingRpc(session.auth, "stop_bus_shift", {
+      p_shift: session.shift.id,
+    });
+    await clear();
+  }
+}
+function positionOf(location: Location.LocationObject): Position | null {
+  const { latitude, longitude, accuracy, speed, heading } = location.coords;
+  if (accuracy === null) return null;
+  return {
+    lat: latitude,
+    lon: longitude,
+    accuracy,
+    speed: speed ?? null,
+    heading: heading ?? null,
+    observedAt: location.timestamp,
+  };
+}
+
+TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
+  TASK,
+  async ({ data, error }) => {
+    await serialized(async () => {
+      const s = await load();
+      if (!s || !s.active || !shiftActive(s.shift, Date.now())) {
+        try {
+          await endSession(s);
+        } catch {
+          /* OS stop attempted; expiry is enforced server-side */
+        }
+        return;
+      }
+      if (error) {
+        await save({
+          ...s,
+          error: "GPS unavailable. Last known position is not live.",
+        });
+        return;
+      }
+      const queued = latestFresh(
+        [s.queued, ...(data?.locations ?? []).map(positionOf)],
+        Date.now(),
+      );
+      if (!queued) {
+        await save({ ...s, queued: null });
+        return;
+      }
+      // Only one recent observation, never a backlog of stale driver locations.
+      await save({ ...s, queued });
+      try {
+        await publishPosition(s.auth, s.shift.id, queued);
+        await save({
+          ...s,
+          queued: null,
+          lastSentAt: queued.observedAt,
+          error: null,
+        });
+      } catch (e) {
+        if (e instanceof RpcError && [400, 401, 403, 404].includes(e.status)) {
+          // Authorization or shift can no longer be proven: stop collecting.
+          try {
+            await endSession(s);
+          } catch {
+            /* retry stop in foreground with refreshed auth */
+          }
+        } else {
+          await save({
+            ...s,
+            queued,
+            error: "Connection interrupted; latest fresh position will retry.",
+          });
+        }
+      }
+    });
+  },
+);
+
+export function startDriverTracking(input: StartTracking): Promise<Shift> {
+  return serialized(async () => {
+    if (!input.consent || AppState.currentState !== "active") {
+      throw new Error(
+        "Approve location sharing and start tracking while the app is open.",
+      );
+    }
+    if (!(await TaskManager.isAvailableAsync())) {
+      throw new Error(
+        "Install the native development build to enable background tracking.",
+      );
+    }
+    const existing = await load();
+    if (existing?.active && shiftActive(existing.shift, Date.now())) {
+      throw new Error("Stop the current shift before starting another.");
+    }
+    if (existing) await endSession(existing);
+    else await stopOS();
+    const foreground = await Location.requestForegroundPermissionsAsync();
+    if (foreground.status !== "granted")
+      throw new Error("Foreground location permission required.");
+    const background = await Location.requestBackgroundPermissionsAsync();
+    if (background.status !== "granted")
+      throw new Error("Background location permission required.");
+    if (Platform.OS === "android" && Number(Platform.Version) >= 33) {
+      const notification = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+      );
+      if (notification !== PermissionsAndroid.RESULTS.GRANTED)
+        throw new Error(
+          "Allow the persistent tracking notification before starting.",
+        );
+    }
+    if (AppState.currentState !== "active")
+      throw new Error("Return to the app, then start tracking again.");
+    const id = await trackingRpc<string>(input.auth, "start_bus_shift", {
+      p_vehicle: input.vehicleId,
+    });
+    if (typeof id !== "string" || !id)
+      throw new Error("Assigned vehicle shift not returned.");
+    // Never guess a lease expiry when start RPC returns an existing shift.
+    let shift: Shift;
+    try {
+      shift = await readShiftLease(input.auth, id);
+    } catch (e) {
+      try {
+        await trackingRpc(input.auth, "stop_bus_shift", { p_shift: id });
+      } catch {}
+      throw e;
+    }
+    const session: Stored = {
+      shift,
+      active: true,
+      auth: input.auth,
+      queued: null,
+      lastSentAt: null,
+      error: null,
+    };
+    try {
+      await save(session);
+      await Location.startLocationUpdatesAsync(TASK, {
+        accuracy: Location.Accuracy.High,
+        distanceInterval: 10,
+        timeInterval: 10_000,
+        deferredUpdatesInterval: 10_000,
+        pausesUpdatesAutomatically: false,
+        showsBackgroundLocationIndicator: true,
+        foregroundService: {
+          notificationTitle: "HopLane bus tracking",
+          notificationBody:
+            "Your assigned bus location is being shared during this shift.",
+          notificationColor: "#006B51",
+          killServiceOnDestroy: true,
+        },
+      });
+    } catch (e) {
+      try {
+        await endSession(session);
+      } catch {}
+      throw e;
+    }
+    return shift;
+  });
+}
+export function updateTrackingAuth(auth: TrackingAuth): Promise<void> {
+  return serialized(async () => {
+    const s = await load();
+    if (!s) return;
+    if (auth.url !== s.auth.url || auth.publicKey !== s.auth.publicKey)
+      throw new Error("Tracking session project mismatch");
+    const refreshed = { ...s, auth };
+    if (!s.active || !shiftActive(s.shift, Date.now())) {
+      await endSession(refreshed);
+      return;
+    }
+    await save(refreshed);
+    const queued = latestFresh([s.queued], Date.now());
+    if (queued) {
+      try {
+        await publishPosition(auth, s.shift.id, queued);
+        await save({
+          ...refreshed,
+          queued: null,
+          lastSentAt: queued.observedAt,
+          error: null,
+        });
+      } catch {
+        await save({
+          ...refreshed,
+          queued,
+          error: "Connection interrupted; tracking will retry.",
+        });
+      }
+    }
+  });
+}
+export function stopDriverTracking(): Promise<void> {
+  return serialized(async () => endSession(await load()));
+}
+export function trackingStatus() {
+  return serialized(async () => {
+    const s = await load();
+    if (s?.active && !shiftActive(s.shift, Date.now())) {
+      try {
+        await endSession(s);
+      } catch {}
+    }
+    return {
+      active: Boolean(
+        s?.active &&
+          shiftActive(s.shift, Date.now()) &&
+          (await Location.hasStartedLocationUpdatesAsync(TASK)),
+      ),
+      expiresAt: s?.shift.expiresAt ?? null,
+      lastSentAt: s?.lastSentAt ?? null,
+      error: s?.error ?? null,
+    };
+  });
+}
