@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import type { Plan } from "../domain/routeEngine";
 import {
   startJourney,
@@ -18,6 +18,7 @@ import { estimateEta } from "../domain/eta";
 import { awardTrip, walletBalance } from "../domain/rewards";
 import type { Credit } from "../domain/rewards";
 import { demoStops, demoDestination } from "./fixtures";
+import { offlineCache } from "../offline";
 export type Chosen = { destination: string; plan: Plan };
 export type DemoModel = {
   chosen: Chosen | null;
@@ -44,14 +45,15 @@ const initial: DemoModel = {
 function stopsForPlan(p: Plan): JourneyStep[] {
   return p.legs.map((l, i) => {
     const id = l.kind === "walk" ? l.to : l.alight;
-    const target = demoStops.find((s) => s.id === id) ?? demoDestination;
+    const targetStop = demoStops.find((s) => s.id === id);
+    const target = targetStop ?? demoDestination;
     return {
       id: String(i),
       kind: l.kind,
       target,
       label:
         l.kind === "walk"
-          ? `Walk to ${target === demoDestination ? "destination" : (target as any).name}`
+          ? `Walk to ${targetStop?.name ?? "destination"}`
           : `Ride ${l.routeName} to ${demoStops.find((s) => s.id === l.alight)?.name ?? l.alight}`,
     };
   });
@@ -78,6 +80,30 @@ function countFor(m: DemoModel, suffix = "1") {
 const Session = createContext<ReturnType<typeof useSession> | null>(null);
 function useSession() {
   const [model, setModel] = useState<DemoModel>(initial);
+  const [savedBalance, setSavedBalance] = useState<number | null>(null);
+  const [saveNotice, setSaveNotice] = useState("");
+  useEffect(() => {
+    void offlineCache
+      .credits()
+      .then((rows) =>
+        setSavedBalance(rows.reduce((sum, x) => sum + x.coins, 0)),
+      )
+      .catch(() => setSaveNotice("Demo wallet storage unavailable."));
+  }, []);
+  const completedId =
+    model.journey?.status === "completed" ? model.journey.id : null;
+  useEffect(() => {
+    if (!completedId) return;
+    void offlineCache
+      .creditDemoTrip(completedId, 10)
+      .then(() => offlineCache.credits())
+      .then((rows) =>
+        setSavedBalance(rows.reduce((sum, x) => sum + x.coins, 0)),
+      )
+      .catch(() =>
+        setSaveNotice("Demo coin save failed; no persistent credit claimed."),
+      );
+  }, [completedId]);
   return {
     model,
     choose: (chosen: Chosen | null) =>
@@ -98,7 +124,8 @@ function useSession() {
     secondVehicle: currentBus(model, "2"),
     waitingCount: countFor(model),
     waitingCountOther: countFor(model, "2"),
-    balance: walletBalance(model.ledger, "demo-rider", true),
+    balance: savedBalance ?? 0,
+    walletSaveNotice: saveNotice,
     eta: estimateEta(
       [
         {
