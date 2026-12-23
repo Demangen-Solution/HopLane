@@ -15,15 +15,21 @@ export class RpcError extends Error {
 }
 export async function trackingRpc<T>(
   auth: TrackingAuth,
-  name: "start_bus_shift" | "stop_bus_shift" | "publish_vehicle_position",
+  name:
+    | "start_bus_shift"
+    | "stop_bus_shift"
+    | "publish_vehicle_position"
+    | "get_driver_upcoming_stop",
   body: object,
+  timeoutMs = 12000,
 ): Promise<T> {
-  return request<T>(auth, `/rest/v1/rpc/${name}`, body);
+  return request<T>(auth, `/rest/v1/rpc/${name}`, body, timeoutMs);
 }
 async function request<T>(
   auth: TrackingAuth,
   path: string,
   body?: object,
+  timeoutMs = 12000,
 ): Promise<T> {
   const url = new URL(auth.url);
   if (
@@ -38,7 +44,7 @@ async function request<T>(
   )
     throw new Error("Invalid tracking API configuration");
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12_000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${url.origin}${path}`, {
       method: body ? "POST" : "GET",
