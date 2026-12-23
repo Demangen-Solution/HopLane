@@ -1,0 +1,4 @@
+export type Completion={tripId:string;passengerId:string;status:'active'|'completed'|'cancelled';allLegsComplete:boolean;verifiedArrival:boolean;isDemo:boolean};
+export type Credit={tripId:string;passengerId:string;coins:number;isDemo:boolean};
+export function awardTrip(ledger:Credit[],trip:Completion,coins=10):Credit[]{if(!Number.isSafeInteger(coins)||coins<=0)throw new Error('Invalid points');if(ledger.some(x=>x.tripId===trip.tripId))return ledger;if(trip.status!=='completed'||!trip.allLegsComplete||!trip.verifiedArrival)return ledger;return [...ledger,{tripId:trip.tripId,passengerId:trip.passengerId,coins,isDemo:trip.isDemo}];}
+export function walletBalance(ledger:Credit[],passengerId:string,isDemo:boolean):number{return ledger.filter(x=>x.passengerId===passengerId&&x.isDemo===isDemo).reduce((sum,x)=>sum+x.coins,0);}
