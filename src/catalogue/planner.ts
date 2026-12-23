@@ -52,13 +52,13 @@ const date = (x: unknown): string => {
     throw new Error("Invalid catalogue timestamp");
   return x;
 };
-export function parseCatalogue(raw: unknown, now = Date.now()): Catalogue {
+export function parseCatalogue(raw: unknown, now = Date.now(), maxAgeMs = 120_000): Catalogue {
   const a = record(raw);
   const fetchedAt = date(a.fetchedAt);
   const validUntil = a.validUntil === null ? null : date(a.validUntil);
   if (
     Date.parse(fetchedAt) > now + 60_000 ||
-    Date.parse(fetchedAt) < now - 120_000
+    Date.parse(fetchedAt) < now - maxAgeMs
   )
     throw new Error("Catalogue is stale; refresh online.");
   const stops = arr(a.stops, 5000).map((x) => {

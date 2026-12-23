@@ -12,6 +12,8 @@ import { useAuth } from "../src/auth/AuthProvider";
 import { supabase } from "../src/auth/client";
 import { useRouter } from "expo-router";
 import type { Catalogue, Criteria } from "../src/catalogue/planner";
+import { createBusCatalogueCache } from "../src/catalogue/offline";
+import { offlineStorage } from "../src/offline/storage";
 import {
   criteriaFor,
   currentSelection,
@@ -22,12 +24,15 @@ import {
 } from "../src/catalogue/planner";
 import type { Coord, Plan, Preference, Stop } from "../src/domain/routeEngine";
 
+const busCache=createBusCatalogueCache(offlineStorage);
 async function loadCatalogue() {
   if (!supabase) throw new Error("Authenticated service is not configured.");
   const { data, error } = await supabase.rpc("get_route_catalogue");
   if (error)
     throw new Error("Verified routes unavailable. Check connection and retry.");
-  return parseCatalogue(data);
+  const result=parseCatalogue(data);
+  await busCache.save(result).catch(()=>{});
+  return result;
 }
 function Button({
   title,
@@ -99,7 +104,7 @@ function StopPicker({
     </View>
   );
 }
-function Planner({ accountId }: { accountId: string }) {
+function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineOnly?: boolean }) {
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
@@ -113,6 +118,7 @@ function Planner({ accountId }: { accountId: string }) {
     [criteria, setCriteria] = useState<Criteria | null>(null),
     [selected, setSelected] = useState<number | null>(null),
     [tripId, setTripId] = useState<string | null>(null);
+  const [cached, setCached] = useState(false);
   const lock = useRef(false);
   const router = useRouter();
   const pendingTrip = useRef(false);
@@ -136,6 +142,11 @@ function Planner({ accountId }: { accountId: string }) {
       lock.current = false;
     }
   };
+  async function loadForPlanning() {
+    if(offlineOnly){ const result=await busCache.read();if(!result)throw Error("No valid offline route snapshot. Connect to download routes.");setCached(true);return result; }
+    try { const result=await loadCatalogue();setCached(false);return result; }
+    catch { const result=await busCache.read();if(!result)throw Error("Verified routes unavailable. No valid offline snapshot.");setCached(true);return result; }
+  }
   const refresh = () =>
     void run(async () => {
       edit();
@@ -143,7 +154,7 @@ function Planner({ accountId }: { accountId: string }) {
       setOrigin(null);
       setOriginId(undefined);
       setDestination(null);
-      setCatalogue(await loadCatalogue());
+      setCatalogue(await loadForPlanning());
     });
   const gps = () =>
     void run(async () => {
@@ -171,7 +182,7 @@ function Planner({ accountId }: { accountId: string }) {
       <Text accessibilityRole="header" style={s.heading}>
         Plan a verified bus trip
       </Text>
-      <Button title="Resume active trip" disabled={busy} onPress={() => void run(async () => {
+      <Button title="Resume active trip" disabled={busy || offlineOnly} onPress={() => void run(async () => {
         if (!supabase) throw new Error("Service unavailable");
         const { data, error } = await supabase.from("trips").select("id").eq("passenger_id", accountId).eq("status", "active").order("created_at", { ascending: false }).limit(1).maybeSingle();
         if (error) throw new Error("Could not check your active trip.");
@@ -179,7 +190,7 @@ function Planner({ accountId }: { accountId: string }) {
         router.push({pathname:"/active-trip",params:{tripId:parseTripId(data.id)}});
       })} />
       <Text style={s.note}>
-        Online verified catalogue only. Stops are confirmed by an administrator;
+        Verified catalogue with optional offline snapshot. Stops are confirmed by an administrator;
         no guessed address or live fare. Walking distances and journey times are
         estimates, not turn-by-turn directions.
       </Text>
@@ -211,6 +222,7 @@ function Planner({ accountId }: { accountId: string }) {
               {message}
             </Text>
           )}
+          {cached && <Text style={s.note}>OFFLINE SNAPSHOT · Last downloaded routes and estimates only. Actual bus availability is unknown. Connect before starting trip.</Text>}
           {catalogue &&
             (!catalogue.routes.length ? (
               <Text accessibilityRole="alert">
@@ -309,7 +321,7 @@ function Planner({ accountId }: { accountId: string }) {
                     void run(async () => {
                       edit();
                       if (!origin || !destination) return;
-                      const latest = await loadCatalogue();
+                      const latest = await loadForPlanning();
                       const c = criteriaFor(
                         origin,
                         destination,
@@ -383,8 +395,8 @@ function Planner({ accountId }: { accountId: string }) {
                 ))}
                 {selected !== null && criteria && (
                   <Button
-                    title="Confirm and start trip"
-                    disabled={busy}
+                    title={cached||offlineOnly?"Connect to start trip":"Confirm and start trip"}
+                    disabled={busy || cached || offlineOnly}
                     onPress={() =>
                       void run(async () => {
                         if (pendingTrip.current)
@@ -444,7 +456,6 @@ export default function PassengerPlanner() {
   if (
     !auth.configured ||
     !auth.session ||
-    !auth.profile ||
     auth.initializing ||
     auth.profileLoading
   )
@@ -461,7 +472,7 @@ export default function PassengerPlanner() {
         <Button title="Account" onPress={() => router.push("/account")} />
       </View>
     );
-  return <Planner key={auth.session.user.id} accountId={auth.session.user.id} />;
+  return <Planner key={auth.session.user.id+":"+(auth.profile?"verified":"offline")} accountId={auth.session.user.id} offlineOnly={!auth.profile} />;
 }
 const s = StyleSheet.create({
   wrap: { padding: 20, gap: 12, backgroundColor: "#F3F7F2" },

@@ -1,0 +1,12 @@
+# Offline-first cache and synthetic demo state
+
+This feature supplies a small injectable persistence API, not a new remote backend.
+
+- Import `offlineCache` from `src/offline`. Expo resolves web storage (localStorage) and native storage (AsyncStorage). If storage is full/blocked, surface the error; don't claim a save worked.
+- Route cache contains only public stop names, IDs, coordinates, validated route patterns, estimate fields, feed version and timestamps. A past-validity or version-mismatched cache may display with an explicit stale warning; no calculated departure or arrival should claim live. Cache expires entirely after seven days. This is not street-map tile downloading and not an offline app-shell/service-worker.
+- Demo session uses an opaque **synthetic** ID, step and expiry only. Don't pass destinations, exact rider locations, auth/session tokens, identifiers for real people, or historical GPS to storage. `creditDemoTrip` takes a synthetic trip ID and credits once per cache instance with serialized writes; credits can be loaded after reload. Never use this as a production reward ledger. Production issuance belongs in an authenticated, unique-trip server transaction. No cash value.
+- Queue holds only synthetic route-leg action IDs, stop IDs and transitions; no GPS. Call `drain(online, demoTransport)` after reconnect and when a retry comes due; callback must treat `action.id` as its idempotency key and return accepted/retry/rejected. FIFO retries bounded backoff (up to five attempts); cancel supersedes unsent same-leg actions; expired items discarded. Don't queue real passenger waits without separate server validation and acknowledgement. Marking waiting or boarding while offline must not display successful remote delivery.
+- `gpsStatus` labels fresh fixes live only while online; stale but valid fixes are last known; inaccurate/future/unavailable fixes are unavailable. GPS observations stay in volatile state. See driver location feature for real shift-bound tracking.
+- Call `clearDemo()` on demo reset/sign-out; route data remains public. Storage is not encrypted. Do not store secrets or personal data.
+- Concurrency guarantee is within a single cache instance (single tab or native process), not cross-tab or multi-device. Server idempotency still required.
+- Unit tests use a memory storage adapter and a deterministic clock; Android hardware and browser persistence integration require device/browser checks separately.
