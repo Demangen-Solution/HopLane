@@ -1,0 +1,19 @@
+name: Local database migration checks
+on:
+  pull_request:
+    paths: ['supabase/**', '.github/workflows/db.yml']
+  push:
+    branches: [main]
+    paths: ['supabase/**', '.github/workflows/db.yml']
+jobs:
+  db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+        working-directory: supabase/tests
+      - run: npm test
+        working-directory: supabase/tests

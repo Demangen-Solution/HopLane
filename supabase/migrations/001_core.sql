@@ -1,0 +1,52 @@
+-- Requires standard Supabase auth schema. Apply only to a fresh development project.
+begin;
+create extension if not exists postgis with schema extensions;
+create type public.account_role as enum ('passenger','driver','admin');
+create type public.trip_status as enum ('planned','active','completed','cancelled');
+create type public.wait_status as enum ('waiting','boarded','cancelled','expired');
+create table public.profiles(id uuid primary key references auth.users(id) on delete cascade, display_name text not null check(char_length(display_name) between 1 and 100), role public.account_role not null default 'passenger');
+create function public.is_admin() returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from public.profiles where id=auth.uid() and role='admin') $$;
+revoke all on function public.is_admin() from public; grant execute on function public.is_admin() to authenticated;
+create function public.create_profile() returns trigger language plpgsql security definer set search_path='' as $$ begin insert into public.profiles(id,display_name) values(new.id,coalesce(nullif(left(trim(new.raw_user_meta_data->>'display_name'),100),''),'Passenger')); return new; end $$;
+create trigger on_create_profile after insert on auth.users for each row execute function public.create_profile();
+revoke all on function public.create_profile() from public;
+create table public.routes(id uuid primary key default gen_random_uuid(), name text not null, direction text not null, source_url text, verified_at timestamptz, is_demo boolean not null default true, active boolean not null default true);
+create table public.stops(id uuid primary key default gen_random_uuid(), name text not null, location extensions.geography(Point,4326) not null, active boolean not null default true);
+create index stops_location on public.stops using gist(location);
+create table public.route_stops(route_id uuid not null references public.routes, stop_id uuid not null references public.stops, sequence int not null check(sequence>=0), minutes_from_previous numeric not null default 0 check(minutes_from_previous>=0), primary key(route_id,sequence), unique(route_id,stop_id));
+create table public.fare_rules(route_id uuid primary key references public.routes, amount_pkr int not null check(amount_pkr>=0), source_url text, verified_at timestamptz, is_estimate boolean not null default true);
+create table public.vehicles(id uuid primary key default gen_random_uuid(), route_id uuid not null references public.routes, label text not null, verified boolean not null default false, active boolean not null default true);
+create table public.driver_assignments(driver_id uuid not null references public.profiles, vehicle_id uuid not null references public.vehicles, active boolean not null default true, primary key(driver_id,vehicle_id));
+create table public.shifts(id uuid primary key default gen_random_uuid(), driver_id uuid not null references public.profiles, vehicle_id uuid not null references public.vehicles, starts_at timestamptz not null default now(), expires_at timestamptz not null, ended_at timestamptz, check(expires_at>starts_at));
+create unique index one_open_shift_per_vehicle on public.shifts(vehicle_id) where ended_at is null;
+create unique index one_open_shift_per_driver on public.shifts(driver_id) where ended_at is null;
+-- Readable bus-only GPS state; no passenger position or driver identity in this table.
+create table public.vehicle_positions(vehicle_id uuid primary key references public.vehicles, route_id uuid not null references public.routes, lat double precision not null check(lat between -90 and 90), lon double precision not null check(lon between -180 and 180), speed_mps real check(speed_mps>=0), heading real check(heading>=0 and heading<360), accuracy_m real check(accuracy_m>=0), observed_at timestamptz not null, received_at timestamptz not null default now());
+create index vehicle_positions_route on public.vehicle_positions(route_id, received_at desc);
+create table public.trips(id uuid primary key default gen_random_uuid(), passenger_id uuid not null references public.profiles, origin jsonb not null, destination jsonb not null, budget_pkr int check(budget_pkr>=0), arrival_by timestamptz, comfort text, status public.trip_status not null default 'planned', completed_at timestamptz, created_at timestamptz not null default now());
+create index trips_by_passenger on public.trips(passenger_id,created_at desc);
+create table public.trip_legs(id uuid primary key default gen_random_uuid(), trip_id uuid not null references public.trips on delete cascade, sequence int not null check(sequence>=0), kind text not null check(kind in ('bus','walk')), route_id uuid references public.routes, boarding_stop uuid references public.stops, alighting_stop uuid references public.stops, status text not null default 'pending' check(status in('pending','active','complete','cancelled')), unique(trip_id,sequence));
+create table public.waiting_intents(id uuid primary key default gen_random_uuid(), trip_id uuid not null references public.trips on delete cascade, leg_id uuid not null references public.trip_legs on delete cascade, passenger_id uuid not null references public.profiles, route_id uuid not null references public.routes, stop_id uuid not null references public.stops, vehicle_id uuid references public.vehicles, state public.wait_status not null default 'waiting', expires_at timestamptz not null, created_at timestamptz not null default now());
+create unique index waiting_one_per_leg on public.waiting_intents(passenger_id,leg_id) where state='waiting';
+create index waiting_aggregate_idx on public.waiting_intents(route_id,stop_id,vehicle_id,expires_at) where state='waiting';
+create table public.reward_ledger(id uuid primary key default gen_random_uuid(), trip_id uuid not null unique references public.trips, passenger_id uuid not null references public.profiles, points int not null check(points>0), created_at timestamptz not null default now());
+create table public.share_tokens(id uuid primary key default gen_random_uuid(), trip_id uuid not null references public.trips on delete cascade, token_hash text not null unique, expires_at timestamptz not null, revoked_at timestamptz);
+create table public.audit_events(id bigint generated always as identity primary key, actor_id uuid references public.profiles, action text not null, entity_id uuid, occurred_at timestamptz not null default now());
+-- ALL client-controlled writes are held back until narrow RPCs in their feature branches.
+do $$ declare t text; begin foreach t in array array['profiles','routes','stops','route_stops','fare_rules','vehicles','driver_assignments','shifts','vehicle_positions','trips','trip_legs','waiting_intents','reward_ledger','share_tokens','audit_events'] loop execute format('alter table public.%I enable row level security',t); execute format('revoke all on public.%I from anon,authenticated',t); execute format('grant select on public.%I to authenticated',t); end loop; end $$;
+create policy profile_read on public.profiles for select to authenticated using(id=auth.uid() or public.is_admin());
+create policy route_read on public.routes for select to authenticated using(active or public.is_admin());
+create policy stops_read on public.stops for select to authenticated using(active or public.is_admin());
+create policy route_stops_read on public.route_stops for select to authenticated using(exists(select 1 from public.routes r where r.id=route_id and r.active) or public.is_admin());
+create policy fares_read on public.fare_rules for select to authenticated using(exists(select 1 from public.routes r where r.id=route_id and r.active) or public.is_admin());
+create policy vehicles_read on public.vehicles for select to authenticated using((active and verified) or public.is_admin());
+create policy assign_read on public.driver_assignments for select to authenticated using(driver_id=auth.uid() or public.is_admin());
+create policy shifts_read on public.shifts for select to authenticated using(driver_id=auth.uid() or public.is_admin());
+create policy positions_read on public.vehicle_positions for select to authenticated using(exists(select 1 from public.vehicles v where v.id=vehicle_id and v.active and v.verified) or public.is_admin());
+create policy trips_read on public.trips for select to authenticated using(passenger_id=auth.uid());
+create policy legs_read on public.trip_legs for select to authenticated using(exists(select 1 from public.trips t where t.id=trip_id and t.passenger_id=auth.uid()));
+create policy waiting_read on public.waiting_intents for select to authenticated using(passenger_id=auth.uid());
+create policy rewards_read on public.reward_ledger for select to authenticated using(passenger_id=auth.uid());
+-- share tokens never directly readable by app; only a future hashed token RPC may expose permitted data.
+create policy audit_admin on public.audit_events for select to authenticated using(public.is_admin());
+commit;

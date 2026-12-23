@@ -1,0 +1,12 @@
+{
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-postgis": "^0.3.4"
+  },
+  "name": "hoplane-db-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test *.check.mjs"
+  }
+}
