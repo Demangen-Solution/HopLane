@@ -1,0 +1,87 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { trackingRpc, RpcError } from "../src/tracking/rpc.ts";
+const config = {
+  url: "https://example.supabase.co",
+  publicKey: "test-key",
+  accessToken: "test-token",
+};
+test("RPC sends shift-bound payload and rejects insecure URL", async () => {
+  let captured: { url: string; init: RequestInit } | undefined;
+  const old = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    captured = { url: String(input), init: init ?? {} };
+    return new Response("true", { status: 200 });
+  };
+  try {
+    assert.equal(
+      await trackingRpc(config, "publish_vehicle_position", {
+        p_shift: "shift",
+      }),
+      true,
+    );
+    assert.equal(
+      captured?.url,
+      "https://example.supabase.co/rest/v1/rpc/publish_vehicle_position",
+    );
+    assert.equal(
+      (captured?.init.headers as Record<string, string>).Authorization,
+      "Bearer test-token",
+    );
+    assert.deepEqual(JSON.parse(String(captured?.init.body)), {
+      p_shift: "shift",
+    });
+    await assert.rejects(
+      trackingRpc(
+        { ...config, url: "http://example.supabase.co" },
+        "stop_bus_shift",
+        { p_shift: "shift" },
+      ),
+      /Invalid tracking/,
+    );
+  } finally {
+    globalThis.fetch = old;
+  }
+});
+test("API failures surface sanitized status", async () => {
+  const old = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response("private diagnostics", { status: 401 });
+  try {
+    await assert.rejects(
+      trackingRpc(config, "stop_bus_shift", { p_shift: "shift" }),
+      (e: unknown) =>
+        e instanceof RpcError &&
+        e.status === 401 &&
+        !e.message.includes("private diagnostics"),
+    );
+  } finally {
+    globalThis.fetch = old;
+  }
+});
+
+test("lease uses exact confirmed server expiry", async () => {
+  const old = globalThis.fetch;
+  const id = "00000000-0000-0000-0000-000000000001";
+  let ended: string | null = null;
+  const expires_at = new Date(200000).toISOString();
+  globalThis.fetch = async () => Response.json([{ id, expires_at, ended_at: ended }]);
+  try {
+    const { readShiftLease } = await import("../src/tracking/rpc.ts");
+    assert.deepEqual(await readShiftLease(config, id, 100000), {
+      id,
+      expiresAt: 200000,
+    });
+    await assert.rejects(
+      readShiftLease(config, id, 200001),
+      /lease not confirmed/,
+    );
+    ended = expires_at;
+    await assert.rejects(
+      readShiftLease(config, id, 100000),
+      /lease not confirmed/,
+    );
+  } finally {
+    globalThis.fetch = old;
+  }
+});
