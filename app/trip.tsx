@@ -174,6 +174,9 @@ export default function Trip() {
       {j.status === "cancelled" && (
         <Text style={s.title}>Journey cancelled.</Text>
       )}
+      {a.walletSaveNotice !== "" && (
+        <Text style={s.notice}>{a.walletSaveNotice}</Text>
+      )}
       {m.notice !== "" && (
         <Text accessibilityLiveRegion="polite" style={s.notice}>
           {m.notice}
