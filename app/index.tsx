@@ -1,7 +1,6 @@
 import { StatusBar } from "expo-status-bar";
 import React, { useMemo, useState } from "react";
 import {
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,6 +18,9 @@ import {
 } from "../src/demo/fixtures";
 import { useRouter } from "expo-router";
 import { useDemoSession } from "../src/demo/session";
+import VoiceDestination from "../src/components/VoiceDestination";
+import TravelQuestionAudio from "../src/components/TravelQuestionAudio";
+import { useAuth } from "../src/auth/AuthProvider";
 const palette = {
   ink: "#15332D",
   green: "#006B51",
@@ -30,6 +32,7 @@ const palette = {
 };
 export default function Home() {
   const router = useRouter();
+  const { profile } = useAuth();
   const { choose } = useDemoSession();
   const [destination, setDestination] = useState("");
   const [budget, setBudget] = useState("150");
@@ -38,7 +41,6 @@ export default function Home() {
   const [confirmed, setConfirmed] = useState(false);
   const [searched, setSearched] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
-  const [voiceNote, setVoiceNote] = useState("");
   const valid =
     budget.trim() !== "" &&
     minutes.trim() !== "" &&
@@ -46,20 +48,16 @@ export default function Home() {
     Number(budget) >= 0 &&
     Number.isFinite(Number(minutes)) &&
     Number(minutes) > 0;
-  const choices = useMemo(
-    () =>
-      confirmed && valid
-        ? planJourneys(demoStops, demoRoutes, {
-            origin: demoOrigin,
-            destination: demoDestination,
-            budgetPkr: Number(budget),
-            maxMinutes: Number(minutes),
-            preference: pref,
-            maxWalkMeters: 200,
-          })
-        : [],
-    [confirmed, budget, minutes, pref, valid],
-  );
+  const search = useMemo(() => {
+    if (!confirmed || !valid) return {choices: [] as Plan[], error: ""};
+    try {
+      return {choices: planJourneys(demoStops, demoRoutes, {
+        origin: demoOrigin, destination: demoDestination, budgetPkr: Number(budget),
+        maxMinutes: Number(minutes), preference: pref, maxWalkMeters: 200,
+      }), error:""};
+    } catch(e) { return {choices:[] as Plan[], error:e instanceof Error ? e.message : "Route search unavailable."}; }
+  }, [confirmed,budget,minutes,pref,valid]);
+  const choices=search.choices;
   const edit = (f: () => void) => {
     f();
     setSearched(false);
@@ -76,8 +74,39 @@ export default function Home() {
         <Text accessibilityRole="header" style={s.brand}>
           HopLane<Text style={{ color: palette.green }}>●</Text>
         </Text>
-        <Text style={s.tag}>DEMO MODE</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/account")}
+        >
+          <Text style={s.tag}>
+            {profile ? profile.display_name : "ACCOUNT"}
+          </Text>
+        </Pressable>
       </View>
+      {profile?.role === "driver" && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/verified-driver")}
+          style={s.secondary}
+        >
+          <Text style={s.secondaryText}>Verified driver panel</Text>
+        </Pressable>
+      )}
+      {profile?.role === "admin" && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/admin")}
+          style={s.secondary}
+        >
+          <Text style={s.secondaryText}>Admin operations</Text>
+        </Pressable>
+      )}
+      <Pressable accessibilityRole="button" onPress={() => router.push("/passenger-planner")} style={s.secondary}>
+        <Text style={s.secondaryText}>Verified public transport planner</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push("/shared-transport")} style={s.secondary}>
+        <Text style={s.secondaryText}>Chingchi &amp; shared rickshaw guidance</Text>
+      </Pressable>
       <View style={s.hero}>
         <Text style={s.kicker}>YOUR CITY, ONE JOURNEY AT A TIME</Text>
         <Text style={s.head}>Where are you going?</Text>
@@ -88,6 +117,7 @@ export default function Home() {
       </View>
       <View style={s.section}>
         <Text style={s.label}>1 · Destination</Text>
+        <TravelQuestionAudio stage="destination" />
         <TextInput
           accessibilityLabel="Destination"
           value={destination}
@@ -99,18 +129,24 @@ export default function Home() {
           placeholderTextColor={palette.muted}
           style={s.input}
         />
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            setVoiceNote(
-              "Live Gemini voice is not connected; use text for this demo.",
-            )
-          }
-          style={s.secondary}
-        >
-          <Text style={s.secondaryText}>🎙 Voice assistant</Text>
-        </Pressable>
-        {voiceNote !== "" && <Text style={s.note}>{voiceNote}</Text>}
+        <VoiceDestination
+          onIntent={(intent) => {
+            edit(() => {
+              if (intent.destinationText)
+                setDestination(intent.destinationText);
+              if (intent.budgetPkr !== null)
+                setBudget(String(intent.budgetPkr));
+              if (intent.maxMinutes !== null)
+                setMinutes(String(intent.maxMinutes));
+              if (intent.preference !== null) setPref(intent.preference);
+            });
+            setConfirmed(false);
+          }}
+          onUse={(value) => {
+            edit(() => setDestination(value));
+            setConfirmed(false);
+          }}
+        />
         {destination.trim() !== "" && (
           <View style={s.confirm}>
             <Text style={s.title}>Confirm demo destination</Text>
@@ -133,6 +169,7 @@ export default function Home() {
       {confirmed && (
         <View style={s.section}>
           <Text style={s.label}>2 · Your travel preferences</Text>
+          <TravelQuestionAudio stage="preferences" />
           <View style={s.row}>
             <View style={s.grow}>
               <Text style={s.small}>Budget (PKR)</Text>
@@ -200,9 +237,12 @@ export default function Home() {
               <Text style={s.small}>Coming soon</Text>
             </View>
           </View>
+          <Pressable accessibilityRole="button" onPress={() => router.push("/shared-transport")} style={s.secondary}>
+            <Text style={s.secondaryText}>Chingchi / shared rickshaw · route guidance only</Text>
+          </Pressable>
           {choices.length === 0 ? (
             <Text style={s.error}>
-              No demo journey fits your budget and time. Adjust preferences.
+              {search.error || "No demo journey fits your budget and time. Adjust preferences."}
             </Text>
           ) : (
             choices.slice(0, 3).map((p, i) => (

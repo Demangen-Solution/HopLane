@@ -1,4 +1,6 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import VoiceDestination from "../src/components/VoiceDestination";
+import TravelQuestionAudio from "../src/components/TravelQuestionAudio";
 import {
   Pressable,
   ScrollView,
@@ -60,14 +62,17 @@ function StopPicker({
   selected,
   onSelect,
   disabled,
+  suggestion,
 }: {
   title: string;
   stops: Stop[];
   selected?: string;
   onSelect: (stop: Stop) => void;
   disabled: boolean;
+  suggestion?: string;
 }) {
   const [query, setQuery] = useState("");
+  useEffect(()=>{if(suggestion!==undefined)setQuery(suggestion);},[suggestion]);
   const hits = stops.filter((st) =>
     st.name.toLowerCase().includes(query.toLowerCase().trim()),
   );
@@ -117,6 +122,7 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
     [plans, setPlans] = useState<Plan[]>([]),
     [criteria, setCriteria] = useState<Criteria | null>(null),
     [selected, setSelected] = useState<number | null>(null),
+    [destinationSuggestion,setDestinationSuggestion]=useState(""),
     [tripId, setTripId] = useState<string | null>(null);
   const [cached, setCached] = useState(false);
   const lock = useRef(false);
@@ -257,8 +263,18 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                     setOriginId(st.id);
                   }}
                 />
+                <TravelQuestionAudio stage="destination" />
+                {!offlineOnly && <VoiceDestination onUse={(text)=>{edit();setDestination(null);setDestinationSuggestion(text);}} onIntent={(intent)=>{
+                  edit();setDestination(null);
+                  if(intent.destinationText)setDestinationSuggestion(intent.destinationText);
+                  if(intent.budgetPkr!==null)setBudget(String(intent.budgetPkr));
+                  if(intent.maxMinutes!==null)setMinutes(String(intent.maxMinutes));
+                  if(intent.preference!==null)setPreference(intent.preference);
+                }} />}
+                <Text style={s.note}>Choose the matching verified stop below. Voice suggestions are not geocoding or a confirmed destination.</Text>
                 <StopPicker
                   title="Destination stop"
+                  suggestion={destinationSuggestion}
                   stops={catalogue.stops}
                   selected={destination?.id}
                   disabled={busy}
@@ -271,6 +287,7 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                   <Text>Confirmed destination: {destination.name}</Text>
                 )}
                 <View style={s.card}>
+                  <TravelQuestionAudio stage="preferences" />
                   <Text>Budget (PKR)</Text>
                   <TextInput
                     accessibilityLabel="Budget in PKR"
@@ -453,6 +470,8 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
 export default function PassengerPlanner() {
   const auth = useAuth();
   const router = useRouter();
+  const [guestOffline,setGuestOffline]=useState(false);
+  if(auth.configured && !auth.session && !auth.initializing && guestOffline) return <Planner key="public-offline" accountId="" offlineOnly />;
   if (
     !auth.configured ||
     !auth.session ||
@@ -470,6 +489,7 @@ export default function PassengerPlanner() {
               : "Sign in with a verified profile to plan a trip."}
         </Text>
         <Button title="Account" onPress={() => router.push("/account")} />
+        {auth.configured && !auth.session && !auth.initializing && <Button title="Use downloaded routes (offline only)" onPress={()=>setGuestOffline(true)} />}
       </View>
     );
   return <Planner key={auth.session.user.id+":"+(auth.profile?"verified":"offline")} accountId={auth.session.user.id} offlineOnly={!auth.profile} />;
