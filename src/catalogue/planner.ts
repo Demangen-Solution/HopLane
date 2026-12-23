@@ -52,13 +52,13 @@ const date = (x: unknown): string => {
     throw new Error("Invalid catalogue timestamp");
   return x;
 };
-export function parseCatalogue(raw: unknown, now = Date.now()): Catalogue {
+export function parseCatalogue(raw: unknown, now = Date.now(), maxAgeMs = 120_000): Catalogue {
   const a = record(raw);
   const fetchedAt = date(a.fetchedAt);
   const validUntil = a.validUntil === null ? null : date(a.validUntil);
   if (
     Date.parse(fetchedAt) > now + 60_000 ||
-    Date.parse(fetchedAt) < now - 120_000
+    Date.parse(fetchedAt) < now - maxAgeMs
   )
     throw new Error("Catalogue is stale; refresh online.");
   const stops = arr(a.stops, 5000).map((x) => {
@@ -142,20 +142,11 @@ export function planCatalogue(
   catalogue: Catalogue,
   criteria: Criteria,
 ): Plan[] {
-  // Existing planner explores combinatorially; limit transfer depth and reject oversized graphs rather than hanging until indexed engine ships.
-  const complexity = catalogue.routes.reduce(
-    (total, route) =>
-      total + (route.stopIds.length * (route.stopIds.length - 1)) / 2,
-    0,
-  );
-  if (complexity > 700 || catalogue.stops.length > 250)
-    throw new Error(
-      "Catalogue exceeds this planner’s safe search capacity. No route selected.",
-    );
+  // The indexed engine enforces its own explicit search and memory bounds.
   return planJourneys(catalogue.stops, catalogue.routes, {
     ...criteria,
     maxWalkMeters: 500,
-    maxTransfers: 1,
+    maxTransfers: 2,
   });
 }
 export const planKey = (plan: Plan) => JSON.stringify(plan.legs);
