@@ -42,5 +42,13 @@
     "test": "node --experimental-strip-types --test",
     "prepare:map-worker": "node scripts/prepare-map-worker.mjs"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "simple-plist": {
+      "plist": "5.0.1"
+    },
+    "@expo/fingerprint": {
+      "minimatch": "11.0.10"
+    }
+  }
 }
