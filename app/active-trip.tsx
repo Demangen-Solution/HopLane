@@ -384,9 +384,10 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
                   </Text>
                 )}
                 <PositionOverview
+                  key={current.legId}
                   target={current.target}
                   vehicles={current.vehicles}
-                  fix={gpsValid ? fix : null}
+                  fix={gpsEnabled && gpsValid ? fix : null}
                   connected={connected}
                   now={now}
                 />
