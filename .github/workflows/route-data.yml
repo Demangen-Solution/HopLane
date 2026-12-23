@@ -1,0 +1,17 @@
+name: Transit data importer checks
+on:
+  pull_request:
+    paths: ['scripts/import_gtfs.py','scripts/test_import_gtfs.py','.github/workflows/route-data.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/import_gtfs.py','scripts/test_import_gtfs.py','.github/workflows/route-data.yml']
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_import_gtfs.py
+        working-directory: scripts
