@@ -2,6 +2,8 @@ import React from "react";
 import { Link } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useDemoSession } from "../src/demo/session";
+import JourneyMap from "../src/components/JourneyMap";
+import { demoStops } from "../src/demo/fixtures";
 const green = "#006B51",
   dark = "#15332D";
 function Button({
@@ -28,6 +30,15 @@ export default function Trip() {
   const { model: m } = a;
   const j = m.journey,
     step = j?.steps[j.index];
+  const busLeg = j && m.chosen?.plan.legs[j.index];
+  const board =
+    busLeg?.kind === "bus"
+      ? demoStops.find((s) => s.id === busLeg.board)
+      : null;
+  const alight =
+    busLeg?.kind === "bus"
+      ? demoStops.find((s) => s.id === busLeg.alight)
+      : null;
   if (!m.chosen || !j)
     return (
       <View style={s.empty}>
@@ -92,16 +103,14 @@ export default function Trip() {
           ) : (
             <>
               <Text style={s.title}>{step.label}</Text>
-              <View style={s.track}>
-                <View
-                  style={[
-                    s.bus,
-                    { left: `${Math.min(88, (m.distanceAlong / 2500) * 88)}%` },
-                  ]}
-                >
-                  <Text>🚌</Text>
-                </View>
-              </View>
+              {board && alight && (
+                <JourneyMap
+                  from={board}
+                  to={alight}
+                  progress={m.distanceAlong / 2500}
+                  online={m.online}
+                />
+              )}
               <Text style={s.note}>
                 {m.online
                   ? `Estimated ${a.eta.estimatedMinutes ?? "—"} min · demo GPS`
