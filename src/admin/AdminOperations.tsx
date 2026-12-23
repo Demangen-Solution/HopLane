@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { parseOperatingRules } from "./operatingRules";
 import {
   Pressable,
   ScrollView,
@@ -19,6 +20,7 @@ type Action =
   | "append"
   | "fare"
   | "publish"
+  | "schedule"
   | "bus"
   | "assign";
 type Field = { key: string; label: string; hint?: string };
@@ -50,6 +52,16 @@ const fields: Record<Action, Field[]> = {
     { key: "estimate", label: "Estimated fare? yes / no" },
   ],
   publish: [{ key: "route", label: "Draft route ID" }],
+  schedule: [
+    {key:"route",label:"Route UUID"},
+    {key:"from",label:"Start time in Karachi (HH:MM)"},
+    {key:"to",label:"End time in Karachi (HH:MM)"},
+    {key:"days",label:"Days: 0 Sunday through 6 Saturday, comma-separated"},
+    {key:"wait",label:"Estimated wait minutes (0–120)"},
+    {key:"source",label:"HTTPS evidence URL"},
+    {key:"verified",label:"Verification timestamp (ISO 8601)"},
+    {key:"expires",label:"Source expiry timestamp (ISO 8601; ≤31 days)"},
+  ],
   bus: [
     { key: "route", label: "Published route ID" },
     { key: "label", label: "Bus identifier" },
@@ -70,6 +82,7 @@ const titles: Record<Action, string> = {
   append: "Add stop to draft route",
   fare: "Set draft fare",
   publish: "Publish route",
+  schedule: "Set verified operating schedule",
   bus: "Register verified bus",
   assign: "Assign verified driver",
 };
@@ -167,6 +180,8 @@ export function adminRequest(
           ...provenance(v),
         },
       };
+    case "schedule":
+      return {name:"set_route_operating_rules",args:parseOperatingRules(v)};
     case "publish":
       return {
         name: "admin_publish_route",
