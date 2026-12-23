@@ -23,6 +23,7 @@ import {
 } from "../src/passenger/activeTrip";
 import * as api from "../src/passenger/api";
 import PositionOverview from "../src/passenger/PositionOverview";
+import FamilySharePanel from "../src/family/FamilySharePanel";
 import { estimateBusEta, type EtaContext } from "../src/passenger/busEta";
 
 const green = "#006B51",
@@ -353,6 +354,16 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
               </Text>
             ))}
           </View>
+          {context.status === "active" && context.ownerId === owner && (
+            <FamilySharePanel
+              owner={owner}
+              trip={trip}
+              active={active}
+              connected={connected}
+              fix={gpsEnabled ? fix : null}
+              now={now}
+            />
+          )}
           {context.status === "active" && current && currentLeg && (
             <>
               <View style={s.card}>
