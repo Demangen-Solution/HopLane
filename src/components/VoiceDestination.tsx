@@ -116,7 +116,7 @@ export default function VoiceDestination({
           <Text style={styles.note}>
             {aiReady
               ? "AI transcript extraction requires a configured server. Review the words and send only if you agree."
-              : "Live Gemini voice is not connected; use text for this demo."}
+              : "Live AI voice is not connected; use text for this demo."}
           </Text>
           {speechConstructor() && (
             <>

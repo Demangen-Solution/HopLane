@@ -24,7 +24,7 @@ leaves a previous working version intact. Keep static shell URLs public and
 immutable in the hosting setup; authenticated API endpoints must remain separate.
 
 This is not a guarantee that browser storage survives user deletion or OS
-eviction. It is not offline Gemini, realtime GPS, remote maps, authentication,
+eviction. It is not offline AI, realtime GPS, remote maps, authentication,
 or ride-provider integration. The route UI must clearly label synthetic routes
 and stale bus observations. Offline actions and session persistence are handled
 by the separate offline-sync feature, not this service worker.

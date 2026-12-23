@@ -27,5 +27,4 @@ contact drivers, track vehicles, or book rides. No actual route data,
 permissions, external account/backend access, or paid sources were obtained.
 
 Run unit tests with `node --experimental-strip-types --test tests/shared*.test.ts`.
-The optional database integration test requires PGlite + PostGIS and migrations
-001–008: `PGLITE_MODULES=<absolute-node_modules> BASE_MIGRATIONS=<migration-dir> node scripts/check-shared-guidance.mjs`.
+The database regression runs with the standard CI suite: `cd supabase/tests`, `npm ci`, then `npm test`. The exact shared-guidance regression is `shared-guidance.check.mjs`.

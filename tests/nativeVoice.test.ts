@@ -10,7 +10,7 @@ function audio(frames=1) {
   for(let i=0;i<frames;i++) bytes.set(frame,i*frame.length);
   return bytes;
 }
-const config = {supabaseUrl:"https://example.test",supabaseKey:"public",geminiKey:"secret",geminiAudioModel:"gemini-test"};
+const config = {provider:"gemini",supabaseUrl:"https://example.test",supabaseKey:"public",geminiKey:"secret",geminiModel:"gemini-test"};
 function request(bytes=audio(),headers:Record<string,string>={}) {
   return new Request("https://example.test", {method:"POST",headers:{"Content-Type":"audio/aac","X-Recording-Consent":"confirmed","Authorization":"Bearer test",...headers},body:bytes});
 }
