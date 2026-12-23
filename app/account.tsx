@@ -1,3 +1,4 @@
+import { stopDriverTracking } from "../src/tracking/driverTracking";
 import React, { useState } from "react";
 import {
   Pressable,
@@ -100,14 +101,20 @@ function Account() {
     if (!supabase || busy) return;
     setBusy(true);
     try {
+      await stopDriverTracking();
       const { error } = await supabase.auth.signOut({ scope: "local" });
-      if (error) setMessage("Sign out did not complete. Retry.");
+      if (error)
+        setMessage(
+          "Sign out did not complete. Stop tracking and reconnect, then retry.",
+        );
       else {
         setMessage("Signed out.");
         setPassword("");
       }
     } catch {
-      setMessage("Sign out did not complete. Retry.");
+      setMessage(
+        "Sign out did not complete. Stop tracking and reconnect, then retry.",
+      );
     } finally {
       setBusy(false);
     }
