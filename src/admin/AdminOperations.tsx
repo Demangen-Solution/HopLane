@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { parseOperatingRules } from "./operatingRules";
+import { parseSharedPublish } from "./sharedGuidance";
 import {
   Pressable,
   ScrollView,
@@ -21,9 +22,11 @@ type Action =
   | "fare"
   | "publish"
   | "schedule"
+  | "sharedPublish"
+  | "sharedUnpublish"
   | "bus"
   | "assign";
-type Field = { key: string; label: string; hint?: string };
+type Field = { key: string; label: string; hint?: string; multiline?: boolean };
 const fields: Record<Action, Field[]> = {
   route: [
     { key: "name", label: "Route name" },
@@ -62,6 +65,15 @@ const fields: Record<Action, Field[]> = {
     {key:"verified",label:"Verification timestamp (ISO 8601)"},
     {key:"expires",label:"Source expiry timestamp (ISO 8601; ≤31 days)"},
   ],
+  sharedPublish: [
+    {key:"id",label:"Existing guidance UUID (blank creates new)"},
+    {key:"origin",label:"Exact origin"},
+    {key:"destination",label:"Exact destination"},
+    {key:"source",label:"HTTPS evidence source"},
+    {key:"expires",label:"Expiry timestamp (ISO 8601; max 90 days)"},
+    {key:"legs",label:"Verified ordered legs JSON",multiline:true,hint:'[{"kind":"ride","mode":"chingchi","from":"Example A","to":"Example B","stops":[],"farePkr":10,"minutes":5,"sourceUrl":"https://example.test/evidence"}]'},
+  ],
+  sharedUnpublish:[{key:"id",label:"Guidance UUID"}],
   bus: [
     { key: "route", label: "Published route ID" },
     { key: "label", label: "Bus identifier" },
@@ -83,6 +95,8 @@ const titles: Record<Action, string> = {
   fare: "Set draft fare",
   publish: "Publish route",
   schedule: "Set verified operating schedule",
+  sharedPublish: "Publish verified shared transport guidance",
+  sharedUnpublish: "Unpublish shared transport guidance",
   bus: "Register verified bus",
   assign: "Assign verified driver",
 };
@@ -180,6 +194,10 @@ export function adminRequest(
           ...provenance(v),
         },
       };
+    case "sharedPublish":
+      return {name:"publish_shared_guidance",args:parseSharedPublish(v)};
+    case "sharedUnpublish":
+      return {name:"unpublish_shared_guidance",args:{p_id:uuid(v,"id")}};
     case "schedule":
       return {name:"set_route_operating_rules",args:parseOperatingRules(v)};
     case "publish":
@@ -293,6 +311,8 @@ export function AdminOperations({
               accessibilityLabel={f.label}
               value={values[f.key] || ""}
               autoCapitalize="none"
+              multiline={f.multiline}
+              placeholder={f.hint}
               onChangeText={(text) => {
                 setValues((prev) => ({ ...prev, [f.key]: text }));
                 setConfirmation(false);
