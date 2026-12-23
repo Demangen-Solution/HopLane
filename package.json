@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/metro-runtime": "~58.0.19",
+    "@maplibre/maplibre-react-native": "^11.5.2",
     "@supabase/supabase-js": "^2.121.0",
     "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
@@ -11,6 +12,7 @@
     "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
     "expo-status-bar": "~58.0.6",
+    "maplibre-gl": "^6.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
@@ -28,10 +30,11 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web",
+    "web": "npm run prepare:map-worker && expo start --web",
     "typecheck": "tsc --noEmit",
-    "build:web": "expo export --platform web",
-    "test": "node --experimental-strip-types --test"
+    "build:web": "npm run prepare:map-worker && expo export --platform web",
+    "test": "node --experimental-strip-types --test",
+    "prepare:map-worker": "node scripts/prepare-map-worker.mjs"
   },
   "private": true
 }
