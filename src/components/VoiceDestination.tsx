@@ -10,6 +10,7 @@ import {
 import { useOptionalAuth } from "../auth/AuthProvider";
 import { parsePublicConfig } from "../auth/validation";
 import { requestVoiceIntent } from "../voice/requestIntent";
+import NativeVoiceCapture from "./NativeVoiceCapture";
 import type { ExtractedIntent } from "../../supabase/functions/_shared/voiceIntent";
 type BrowserRecognizer = {
   lang: string;
@@ -159,6 +160,7 @@ export default function VoiceDestination({
               </Pressable>
             </>
           )}
+          <NativeVoiceCapture visible={opened} onTranscript={setTranscript} />
           <TextInput
             accessibilityLabel="Review exact destination"
             placeholder="Type or edit exact destination / landmark"
