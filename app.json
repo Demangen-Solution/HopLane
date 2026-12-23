@@ -34,7 +34,14 @@
           "isIosBackgroundLocationEnabled": true
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow HopLane to record your spoken destination only when you choose Record.",
+          "enableBackgroundRecording": false
+        }
+      ]
     ],
     "scheme": "hoplane"
   }
