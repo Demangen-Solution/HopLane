@@ -38,7 +38,7 @@
     "ios": "expo start --ios",
     "web": "npm run prepare:map-worker && expo start --web",
     "typecheck": "tsc --noEmit",
-    "build:web": "npm run prepare:map-worker && expo export --platform web",
+    "build:web": "npm run prepare:map-worker && expo export --platform web && node scripts/prepare-offline-shell.mjs",
     "test": "node --experimental-strip-types --test",
     "prepare:map-worker": "node scripts/prepare-map-worker.mjs"
   },
