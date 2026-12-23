@@ -23,6 +23,7 @@ import {
 } from "../src/passenger/activeTrip";
 import * as api from "../src/passenger/api";
 import PositionOverview from "../src/passenger/PositionOverview";
+import { estimateBusEta, type EtaContext } from "../src/passenger/busEta";
 
 const green = "#006B51",
   dark = "#15332D";
@@ -108,6 +109,7 @@ export default function ActiveTrip() {
 }
 function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
   const [context, setContext] = useState<Context | null>(null);
+  const [etaContext, setEtaContext] = useState<EtaContext | null>(null);
   const [connection, setConnection] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -160,10 +162,17 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
       if (alive.current) {
         setContext(c);
         setConnection(true);
+        const leg = c.legs.find((l) => l.id === c.current?.legId);
+        const eta =
+          leg?.kind === "bus" && leg.status === "pending"
+            ? await api.readBusEta(owner, trip, leg.id)
+            : null;
+        if (alive.current) setEtaContext(eta);
       }
     } catch {
       if (alive.current) {
         setConnection(false);
+        setEtaContext(null);
         setNotice(
           "Live update unavailable. Last known information only; retry when connected.",
         );
@@ -398,47 +407,64 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
                 <View style={s.card}>
                   <Text style={s.title}>Verified buses on this route</Text>
                   <Text style={s.note}>
-                    Active assigned vehicles only. No invented arrival time or
-                    traffic estimate; positions are timestamped.
+                    Active assigned vehicles only. Arrival estimates use
+                    verified stop timings and fresh directional GPS. They are
+                    approximate, not live traffic predictions.
                   </Text>
                   {current.vehicles.length === 0 && (
                     <Text>No active assigned buses reported.</Text>
                   )}
-                  {current.vehicles.map((v) => (
-                    <Pressable
-                      key={v.id}
-                      accessibilityRole="button"
-                      accessibilityState={{
-                        selected: selected === v.id,
-                        disabled: busy || !connected,
-                      }}
-                      disabled={busy || !connected}
-                      style={[
-                        s.choice,
-                        selected === v.id && {
-                          borderColor: green,
-                          borderWidth: 2,
-                        },
-                      ]}
-                      onPress={() => setSelected(v.id)}
-                    >
-                      <Text style={s.title}>{v.label}</Text>
-                      <Text style={s.note}>
-                        {v.position
-                          ? (freshVehicle(v, now) && connected
-                              ? "Fresh GPS"
-                              : "Last known GPS · not live") +
-                            " · " +
-                            new Date(
-                              v.position.observedAt,
-                            ).toLocaleTimeString() +
-                            " · " +
-                            Math.round(distance(v.position, current.target)) +
-                            " m straight-line from target"
-                          : "No GPS fix received"}
-                      </Text>
-                    </Pressable>
-                  ))}
+                  {current.vehicles.map((v) => {
+                    const eta =
+                      connected &&
+                      freshVehicle(v, now) &&
+                      currentLeg.status === "pending" &&
+                      etaContext?.legId === current.legId
+                        ? estimateBusEta(etaContext, v.id, now)
+                        : null;
+                    return (
+                      <Pressable
+                        key={v.id}
+                        accessibilityRole="button"
+                        accessibilityState={{
+                          selected: selected === v.id,
+                          disabled: busy || !connected,
+                        }}
+                        disabled={busy || !connected}
+                        style={[
+                          s.choice,
+                          selected === v.id && {
+                            borderColor: green,
+                            borderWidth: 2,
+                          },
+                        ]}
+                        onPress={() => setSelected(v.id)}
+                      >
+                        <Text style={s.title}>{v.label}</Text>
+                        <Text style={s.note}>
+                          {v.position
+                            ? (freshVehicle(v, now) && connected
+                                ? "Fresh GPS"
+                                : "Last known GPS · not live") +
+                              " · " +
+                              new Date(
+                                v.position.observedAt,
+                              ).toLocaleTimeString() +
+                              " · " +
+                              Math.round(distance(v.position, current.target)) +
+                              " m straight-line from target"
+                            : "No GPS fix received"}
+                        </Text>
+                        {currentLeg.status === "pending" && (
+                          <Text style={s.note}>
+                            {eta
+                              ? `Approx. ${eta.minutes} min to this stop · GPS ${new Date(eta.lastUpdatedAt).toLocaleTimeString()}`
+                              : "Arrival estimate unavailable · insufficient or uncertain data"}
+                          </Text>
+                        )}
+                      </Pressable>
+                    );
+                  })}
                   {currentLeg.status !== "active" && (
                     <>
                       <Text style={s.title}>

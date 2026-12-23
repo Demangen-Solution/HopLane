@@ -1,5 +1,6 @@
 import { supabase } from "../auth/client";
 import { parseContext, validId, freshFix, type Fix } from "./activeTrip";
+import { parseEtaContext } from "./busEta";
 async function rpc(name: string, args: Record<string, unknown>) {
   if (!supabase) throw Error("Live service unavailable.");
   const { data, error } = await supabase.rpc(name, args);
@@ -66,4 +67,20 @@ export async function cancelWaiting(leg: string) {
 export async function cancelTrip(trip: string) {
   if (!validId(trip)) throw Error("Invalid trip.");
   await rpc("cancel_transit_trip", { p_trip: trip });
+}
+
+export async function readBusEta(owner: string, trip: string, leg: string) {
+  if (!supabase || ![owner, trip, leg].every(validId)) return null;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4000);
+  try {
+    const { data, error } = await supabase
+      .rpc("get_bus_eta_context", { p_trip: trip })
+      .abortSignal(controller.signal);
+    return error ? null : parseEtaContext(data, owner, trip, leg);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
