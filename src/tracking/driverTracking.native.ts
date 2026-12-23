@@ -1,6 +1,14 @@
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
 import * as SecureStore from "expo-secure-store";
+import * as Speech from "expo-speech";
+import {
+  freshUpcoming,
+  nextVoice,
+  parseUpcoming,
+  type Upcoming,
+  type VoiceState,
+} from "./upcoming";
 import { AppState, PermissionsAndroid, Platform } from "react-native";
 import type { StartTracking } from "./driverTracking";
 import {
@@ -26,6 +34,11 @@ type Stored = {
   queued: Position | null;
   lastSentAt: number | null;
   error: string | null;
+  vehicleId?: string;
+  upcoming?: Upcoming | null;
+  voice?: VoiceState;
+  voiceLastAttemptAt?: number | null;
+  manualStop?: string | null;
 };
 async function load(): Promise<Stored | null> {
   const raw = await SecureStore.getItemAsync(STORAGE);
@@ -60,12 +73,61 @@ async function endSession(session: Stored | null) {
     });
   else await clear();
   await stopOS();
+  try {
+    await Speech.stop();
+  } catch {}
   if (session) {
     await trackingRpc(session.auth, "stop_bus_shift", {
       p_shift: session.shift.id,
     });
     await clear();
   }
+}
+async function updateUpcoming(s: Stored): Promise<Stored> {
+  // Only after an authenticated fresh GPS publish. A voice-data outage never
+  // turns a successful position upload into a GPS failure.
+  let upcoming: Upcoming | null = null;
+  try {
+    upcoming = parseUpcoming(
+      await trackingRpc(
+        s.auth,
+        "get_driver_upcoming_stop",
+        { p_shift: s.shift.id, p_manual_stop: s.manualStop ?? null },
+        4000,
+      ),
+      s.shift.id,
+    );
+  } catch {}
+  if (!freshUpcoming(upcoming, Date.now())) upcoming = null;
+  const decision = nextVoice(s.voice, upcoming, Date.now());
+  const next = {
+    ...s,
+    upcoming,
+    voice: decision.state,
+    manualStop: upcoming?.mode === "parked" ? (s.manualStop ?? null) : null,
+  };
+  // Persist deduplication before audio attempt. No overlapping or queued utterances.
+  await save(next);
+  if (decision.phrase) {
+    try {
+      if (
+        !(await Promise.race([
+          Speech.isSpeakingAsync(),
+          new Promise<boolean>((resolve) =>
+            setTimeout(() => resolve(true), 1000),
+          ),
+        ]))
+      ) {
+        const attempt = Date.now();
+        Speech.speak(decision.phrase, { language: "ur-PK" });
+        next.voiceLastAttemptAt = attempt;
+        await save(next);
+      }
+    } catch {
+      /* Speech availability when locked/backgrounded depends on the native device. */
+    }
+  }
+  return next;
 }
 function positionOf(location: Location.LocationObject): Position | null {
   const { latitude, longitude, accuracy, speed, heading } = location.coords;
@@ -97,6 +159,8 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
         await save({
           ...s,
           error: "GPS unavailable. Last known position is not live.",
+          upcoming: null,
+          voice: nextVoice(s.voice, null, Date.now()).state,
         });
         return;
       }
@@ -105,19 +169,31 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
         Date.now(),
       );
       if (!queued) {
-        await save({ ...s, queued: null });
+        await save({
+          ...s,
+          queued: null,
+          upcoming: null,
+          voice: nextVoice(s.voice, null, Date.now()).state,
+        });
         return;
       }
       // Only one recent observation, never a backlog of stale driver locations.
       await save({ ...s, queued });
       try {
-        await publishPosition(s.auth, s.shift.id, queued);
-        await save({
+        const published = await publishPosition(s.auth, s.shift.id, queued);
+        const next = {
           ...s,
           queued: null,
           lastSentAt: queued.observedAt,
           error: null,
-        });
+        };
+        await save(next);
+        if (published)
+          try {
+            await updateUpcoming(next);
+          } catch {
+            /* GPS upload already succeeded. */
+          }
       } catch (e) {
         if (e instanceof RpcError && [400, 401, 403, 404].includes(e.status)) {
           // Authorization or shift can no longer be proven: stop collecting.
@@ -131,6 +207,8 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
             ...s,
             queued,
             error: "Connection interrupted; latest fresh position will retry.",
+            upcoming: null,
+            voice: nextVoice(s.voice, null, Date.now()).state,
           });
         }
       }
@@ -190,6 +268,7 @@ export function startDriverTracking(input: StartTracking): Promise<Shift> {
     }
     const session: Stored = {
       shift,
+      vehicleId: input.vehicleId,
       active: true,
       auth: input.auth,
       queued: null,
@@ -254,6 +333,40 @@ export function updateTrackingAuth(auth: TrackingAuth): Promise<void> {
     }
   });
 }
+export function setParkedStop(stopId: string | null): Promise<void> {
+  return serialized(async () => {
+    const s = await load();
+    if (
+      !s?.active ||
+      !shiftActive(s.shift, Date.now()) ||
+      AppState.currentState !== "active" ||
+      !freshUpcoming(s.upcoming, Date.now()) ||
+      s.upcoming?.mode !== "parked"
+    )
+      throw Error("Manual selection is available only with fresh parked GPS.");
+    const upcoming = parseUpcoming(
+      await trackingRpc(
+        s.auth,
+        "get_driver_upcoming_stop",
+        { p_shift: s.shift.id, p_manual_stop: stopId },
+        4000,
+      ),
+      s.shift.id,
+    );
+    if (
+      !freshUpcoming(upcoming, Date.now()) ||
+      upcoming?.mode !== "parked" ||
+      (stopId && upcoming.stopId !== stopId)
+    )
+      throw Error("Parked stop selection was not verified.");
+    await save({
+      ...s,
+      manualStop: stopId,
+      upcoming,
+      voice: nextVoice(s.voice, upcoming, Date.now()).state,
+    });
+  });
+}
 export function stopDriverTracking(): Promise<void> {
   return serialized(async () => endSession(await load()));
 }
@@ -272,8 +385,14 @@ export function trackingStatus() {
           (await Location.hasStartedLocationUpdatesAsync(TASK)),
       ),
       expiresAt: s?.shift.expiresAt ?? null,
+      vehicleId: s?.vehicleId ?? null,
       lastSentAt: s?.lastSentAt ?? null,
       error: s?.error ?? null,
+      upcoming:
+        s?.active && freshUpcoming(s.upcoming, Date.now())
+          ? (s.upcoming ?? null)
+          : null,
+      voiceLastAttemptAt: s?.voiceLastAttemptAt ?? null,
     };
   });
 }

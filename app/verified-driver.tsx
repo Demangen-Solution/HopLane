@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "expo-router";
 import {
   Platform,
@@ -15,10 +15,9 @@ import {
   startDriverTracking,
   stopDriverTracking,
   trackingStatus,
+  setParkedStop,
 } from "../src/tracking/driverTracking";
-import * as Speech from "expo-speech";
 type Bus = { id: string; label: string; route_id: string };
-type Shift = { id: string; vehicle_id: string };
 type Stop = {
   stop_id: string;
   sequence: number;
@@ -29,16 +28,12 @@ export default function VerifiedDriver() {
   const [buses, setBuses] = useState<Bus[]>([]);
   const [vehicle, setVehicle] = useState<Bus | null>(null);
   const [consent, setConsent] = useState(false);
-  const [shift, setShift] = useState<Shift | null>(null);
   const [status, setStatus] = useState<Awaited<
     ReturnType<typeof trackingStatus>
   > | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [stops, setStops] = useState<Stop[]>([]);
-  const [next, setNext] = useState(0);
-  const [count, setCount] = useState<number | null>(null);
-  const previous = React.useRef("");
   useEffect(() => {
     if (!supabase || profile?.role !== "driver") return;
     const c = supabase;
@@ -68,13 +63,12 @@ export default function VerifiedDriver() {
     if (!vehicle || !supabase) return;
     const c = supabase;
     let alive = true;
-    setNext(0);
-    setCount(null);
     void c
       .from("route_stops")
       .select("stop_id,sequence,stops(name)")
       .eq("route_id", vehicle.route_id)
       .order("sequence")
+      .limit(120)
       .then(({ data, error }) => {
         if (alive) setStops(error ? [] : (data as unknown as Stop[]));
       });
@@ -98,60 +92,30 @@ export default function VerifiedDriver() {
       clearInterval(timer);
     };
   }, [profile?.role]);
-  const stop = stops[next];
-  const stopName = Array.isArray(stop?.stops)
-    ? stop.stops[0]?.name
-    : stop?.stops?.name;
-  const refresh = useCallback(async () => {
-    if (!supabase || !shift || !stop || !status?.active) return;
-    const { data, error } = await supabase.rpc("driver_waiting_count", {
-      p_shift: shift.id,
-      p_stop: stop.stop_id,
-    });
-    if (error) {
-      setCount(null);
-      return;
-    }
-    if (typeof data === "number" || typeof data === "string") {
-      const value = Number(data);
-      if (!Number.isFinite(value) || value < 0) return;
-      setCount(value);
-      const key = `${stop.stop_id}:${value}`;
-      if (previous.current !== key) {
-        previous.current = key;
-        if (value > 0) {
-          Speech.stop();
-          Speech.speak(
-            `${stopName ?? "Agla stop"} par ${value} passengers intezar kar rahe hain`,
-            { language: "ur-PK" },
-          );
-        }
-      }
-    }
-  }, [shift?.id, stop?.stop_id, stopName, status?.active]);
   useEffect(() => {
-    if (!supabase || !shift || !vehicle || !status?.active) return;
-    const c = supabase;
-    void refresh();
-    const channel = c
-      .channel(`stop-events:${vehicle.route_id}:${shift.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "stop_wait_events",
-          filter: `route_id=eq.${vehicle.route_id}`,
-        },
-        () => void refresh(),
-      )
-      .subscribe();
-    const timer = setInterval(() => void refresh(), 10000);
-    return () => {
-      clearInterval(timer);
-      void c.removeChannel(channel);
-    };
-  }, [shift?.id, vehicle?.route_id, status?.active, refresh]);
+    if (status?.active && status.vehicleId) {
+      const assigned = buses.find((b) => b.id === status.vehicleId);
+      if (assigned && vehicle?.id !== assigned.id) setVehicle(assigned);
+    }
+  }, [status?.active, status?.vehicleId, buses, vehicle?.id]);
+  const upcoming = status?.active ? status.upcoming : null;
+  async function chooseParkedStop(stopId: string | null) {
+    if (busy || upcoming?.mode !== "parked") return;
+    setBusy(true);
+    try {
+      await setParkedStop(stopId);
+      setStatus(await trackingStatus());
+      setMessage(
+        "Parked stop selection verified. Automatic selection resumes when moving.",
+      );
+    } catch {
+      setMessage(
+        "Stop selection unavailable. Verify you are parked near this stop.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   async function start() {
     if (!vehicle || !session || profile?.role !== "driver" || busy || !consent)
       return;
@@ -162,7 +126,7 @@ export default function VerifiedDriver() {
     if (!cfg) return;
     setBusy(true);
     try {
-      const s = await startDriverTracking({
+      await startDriverTracking({
         vehicleId: vehicle.id,
         auth: {
           url: cfg.url,
@@ -171,7 +135,6 @@ export default function VerifiedDriver() {
         },
         consent: true,
       });
-      setShift({ id: s.id, vehicle_id: vehicle.id });
       setStatus(await trackingStatus());
       setMessage(
         "Shift started. Keep the visible tracking notification active.",
@@ -191,8 +154,6 @@ export default function VerifiedDriver() {
     setBusy(true);
     try {
       await stopDriverTracking();
-      setShift(null);
-      setCount(null);
       setStatus(await trackingStatus());
       setMessage("Tracking stopped.");
     } catch {
@@ -271,22 +232,61 @@ export default function VerifiedDriver() {
           : "no location sent"}
       </Text>
       {status?.error && <Text>{status.error}</Text>}
-      {shift && (
+      {status?.active && (
         <View style={s.card}>
-          <Text>Upcoming stop: {stopName ?? "Unknown"}</Text>
-          <Text style={s.title}>{count === null ? "—" : count}</Text>
-          <Text>Passengers waiting (aggregate)</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setNext(Math.min(stops.length - 1, next + 1))}
-            disabled={next >= stops.length - 1}
-          >
-            <Text style={s.link}>Advance stop (only while parked)</Text>
-          </Pressable>
           <Text>
-            Voice alert updates when the aggregate changes; GPS-derived upcoming
-            stop requires verified route geometry.
+            Upcoming stop:{" "}
+            {upcoming?.stopName ?? "Uncertain — no stop inferred"}
           </Text>
+          <Text style={s.title}>{upcoming?.count ?? "—"}</Text>
+          <Text>Passengers waiting (aggregate only)</Text>
+          <Text>
+            {upcoming?.observedAt
+              ? `GPS ${new Date(upcoming.observedAt).toLocaleTimeString()}`
+              : "No recent verified stop fix"}
+          </Text>
+          <Text>
+            Automatic voice alerts use verified route direction and fresh moving
+            GPS. Counts are coalesced and repeated announcements are limited. Do
+            not operate this screen while driving.
+          </Text>
+          {status.voiceLastAttemptAt !== null && (
+            <Text>
+              Last voice alert attempted:{" "}
+              {new Date(status.voiceLastAttemptAt).toLocaleTimeString()}
+            </Text>
+          )}
+          {upcoming?.mode === "parked" && status?.vehicleId === vehicle?.id && (
+            <>
+              <Text>
+                Parked GPS detected. If safely parked, optionally select a
+                nearby stop; automatic selection resumes when moving.
+              </Text>
+              {stops.map((stop) => (
+                <Pressable
+                  key={stop.stop_id}
+                  accessibilityRole="button"
+                  disabled={busy}
+                  onPress={() => void chooseParkedStop(stop.stop_id)}
+                  style={s.card}
+                >
+                  <Text>
+                    {upcoming.stopId === stop.stop_id ? "✓ " : ""}
+                    {Array.isArray(stop.stops)
+                      ? stop.stops[0]?.name
+                      : stop.stops?.name}
+                  </Text>
+                </Pressable>
+              ))}
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={() => void chooseParkedStop(null)}
+              >
+                <Text style={s.link}>Clear parked selection</Text>
+              </Pressable>
+            </>
+          )}
         </View>
       )}
       <Text accessibilityLiveRegion="polite">{message}</Text>
