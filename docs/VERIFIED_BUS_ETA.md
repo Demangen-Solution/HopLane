@@ -1,0 +1,9 @@
+# Production bus arrival estimates
+
+Migration 013 introduces an authenticated owned-trip-only read for the current unboarded bus leg. It returns verified active route stop coordinates and segment timing data, plus accurate and recent GPS observations from active, verified, assigned buses on that route. The API does not return driver identities, other passenger details or unrelated route data. Data must be supported by current verified operating rules. The response contains at most 120 ordered stops and 100 eligible fresh vehicle fixes nearest the boarding stop by straight-line distance; this ranking alone never claims that a bus is approaching.
+
+The passenger view requests ETA independently of core trip actions and labels the result approximate. The calculation projects actual GPS onto straight chords connecting verified ordered stops, not road geometry. It takes the slower of the remaining verified segment-time baseline or straight-line route proxy distance divided by observed speed. It intentionally hides an estimate for a past stop, ambiguous/overlapping projected segments, off-route or reverse heading, missing motion data, stops too close or far apart for defensible projection, stale/inaccurate GPS or no fresh server snapshot. Conservative filtering means some genuine buses will not have an ETA. Current traffic, road detours and stop dwell are not measured; do not promise an arrival time from this approximation.
+
+No ETA is generated for shared rickshaw/Chingchi guidance, no production demo data is substituted, and GPS timestamps are visible alongside each estimate.
+
+Tests: `node --experimental-strip-types --test tests/busEta.test.ts` exercises fresh, stale, reversed, off-route, passed, ambiguous and missing speed/heading cases. `supabase/tests/bus-eta.check.mjs` is a PGlite/PostGIS integration regression. Real accuracy remains unverified until route datasets and live handset tracking are validated against actual bus arrivals.
