@@ -1,0 +1,7 @@
+# Collect verified public-transport data
+These templates are intentionally empty. Do not enter guessed GPS coordinates, unstated fares, or a claimed real bus route without a verifiable source or operator confirmation. No personal driver/passenger information belongs here.
+
+- **Bus:** one row per ordered stop for a specific route and direction. Latitude/longitude must describe the actual stop. First stop minutes-from-previous = 0, later stops use verified observed/scheduled minutes. Include fare, operating hours in Pakistan local time, days Sunday=0 through Saturday=6, wait estimate and public evidence. Keep directional routes separate. Administrator confirms data before publishing.
+- **Shared Chingchi / auto-rickshaw:** one row per ordered walking or ride leg of an exact origin-to-destination journey. Record transfer points, mode, fare/time estimates, and source/date for each ride. No vehicle IDs, GPS tracking, waiting requests or driver data.
+- Prefer public official/operator-released or consented field-verified evidence. An unverified recollection can be documented in notes but must not be published as real guidance. The Lyari Machi Market → Ranchore Line → Lasbela demo is synthetic until field/operation verification.
+- Only use source data you have permission to reuse. Do not copy paid or restricted datasets without permission. Submit verified rows to the administrator; source URL and verification expiry determine availability. These CSV templates are collection aids, not an automatic import into production.

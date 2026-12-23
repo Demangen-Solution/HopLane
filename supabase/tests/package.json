@@ -7,6 +7,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test *.check.mjs"
+    "test": "node --test --test-concurrency=1 *.check.mjs"
   }
 }
