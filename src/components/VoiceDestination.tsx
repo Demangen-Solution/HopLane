@@ -10,6 +10,7 @@ import {
 import { useOptionalAuth } from "../auth/AuthProvider";
 import { parsePublicConfig } from "../auth/validation";
 import { requestVoiceIntent } from "../voice/requestIntent";
+import { createLatestRequest } from "../voice/latestRequest";
 import NativeVoiceCapture from "./NativeVoiceCapture";
 import type { ExtractedIntent } from "../../supabase/functions/_shared/voiceIntent";
 type BrowserRecognizer = {
@@ -55,12 +56,38 @@ export default function VoiceDestination({
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState("");
   const active = useRef<BrowserRecognizer | null>(null);
-  useEffect(
-    () => () => {
-      if (active.current) active.current.abort();
-    },
-    [],
-  );
+  const requests = useRef(createLatestRequest());
+  const ownerId = auth?.session?.user.id ?? null;
+  const currentOwner = useRef(ownerId);
+  currentOwner.current = ownerId;
+  const invalidateExtraction = () => {
+    requests.current.invalidate();
+    setProcessing(false);
+  };
+  const updateTranscript = (words: string) => {
+    invalidateExtraction();
+    setTranscript(words);
+  };
+  const cancelRecognition = () => {
+    const previous = active.current;
+    active.current = null;
+    try { previous?.abort(); } catch {}
+    setListening(false);
+  };
+  useEffect(() => {
+    requests.current.invalidate();
+    cancelRecognition();
+    setProcessing(false);
+    setTranscript("");
+    setNotice("");
+    setOpened(false);
+    return () => {
+      requests.current.invalidate();
+      const previous = active.current;
+      active.current = null;
+      try { previous?.abort(); } catch {}
+    };
+  }, [ownerId]);
   const start = () => {
     const Constructor = speechConstructor();
     if (!Constructor) {
@@ -73,19 +100,23 @@ export default function VoiceDestination({
       recognition.continuous = false;
       recognition.interimResults = false;
       recognition.onresult = (event) => {
+        if (active.current !== recognition) return;
         const spoken = event.results[0]?.[0]?.transcript?.trim();
-        if (spoken) setTranscript(spoken.slice(0, 250));
+        if (spoken) updateTranscript(spoken.slice(0, 250));
         setNotice(
           "Review the transcript. Keep only the exact destination before using it.",
         );
       };
       recognition.onerror = () => {
+        if (active.current !== recognition) return;
+        active.current = null;
         setNotice(
           "Microphone or speech recognition unavailable. Type instead.",
         );
         setListening(false);
       };
       recognition.onend = () => {
+        if (active.current !== recognition) return;
         setListening(false);
         active.current = null;
       };
@@ -104,7 +135,8 @@ export default function VoiceDestination({
       <Pressable
         accessibilityRole="button"
         onPress={() => {
-          if (active.current) active.current.abort();
+          cancelRecognition();
+          invalidateExtraction();
           setOpened(!opened);
         }}
         style={styles.button}
@@ -160,13 +192,13 @@ export default function VoiceDestination({
               </Pressable>
             </>
           )}
-          <NativeVoiceCapture visible={opened} onTranscript={setTranscript} />
+          <NativeVoiceCapture visible={opened} onTranscript={updateTranscript} />
           <TextInput
             accessibilityLabel="Review exact destination"
             placeholder="Type or edit exact destination / landmark"
             value={transcript}
             maxLength={250}
-            onChangeText={setTranscript}
+            onChangeText={updateTranscript}
             style={styles.input}
           />
           {notice !== "" && <Text style={styles.note}>{notice}</Text>}
@@ -177,6 +209,10 @@ export default function VoiceDestination({
               style={styles.button}
               onPress={async () => {
                 if (!auth?.session || !cfg) return;
+                const ticket = requests.current.begin();
+                const owner = auth.session.user.id;
+                const current = () =>
+                  requests.current.isCurrent(ticket) && currentOwner.current === owner;
                 setProcessing(true);
                 try {
                   const result = await requestVoiceIntent(
@@ -187,14 +223,16 @@ export default function VoiceDestination({
                     },
                     transcript,
                   );
+                  if (!current()) return;
                   onIntent(result);
                   setOpened(false);
                 } catch {
+                  if (!current()) return;
                   setNotice(
                     "AI extraction unavailable. Review and use your destination text instead.",
                   );
                 } finally {
-                  setProcessing(false);
+                  if (current()) setProcessing(false);
                 }
               }}
             >
@@ -210,6 +248,7 @@ export default function VoiceDestination({
             accessibilityRole="button"
             disabled={!transcript.trim() || listening}
             onPress={() => {
+              invalidateExtraction();
               onUse(transcript.trim());
               setOpened(false);
             }}
