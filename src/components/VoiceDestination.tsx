@@ -141,14 +141,14 @@ export default function VoiceDestination({
         <>
           <Text style={styles.note}>
             {aiReady
-              ? "AI transcript extraction requires a configured server. Review the words and send only if you agree."
+              ? "Your words go to an AI service to find the place. Check them, and send only if you agree."
               : "Sign in to use AI voice, or type your destination."}
           </Text>
           {speechConstructor() && (
             <>
               <Text style={styles.note}>
-                Optional browser speech recognition. Your browser may send
-                microphone audio to its speech service. Tap only if you agree.
+                Or speak through your browser. It may send your voice to its own
+                speech service, so tap only if you agree.
               </Text>
               <View style={styles.row}>
                 {(["ur-PK", "en-PK", "hi-IN"] as const).map((lang) => (

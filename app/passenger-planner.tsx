@@ -244,8 +244,8 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
           {catalogue &&
             (!catalogue.routes.length ? (
               <Text accessibilityRole="alert">
-                No verified active routes available for the current service
-                window. No trip can be planned.
+                No bus is on live tracking right now. Open Plan to find your
+                way on Karachi's listed routes.
               </Text>
             ) : (
               <>

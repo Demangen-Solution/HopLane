@@ -78,12 +78,12 @@ function Account() {
         else {
           setPassword("");
           setName("");
-          if (!response.data.session) {
+          // They have an account now, so signing out leads back to "Sign in".
+          setSignup(false);
+          if (!response.data.session)
             setMessage(
               "Check your email for confirmation. Open the link, then return and sign in.",
             );
-            setSignup(false);
-          }
         }
       } else {
         const response = await supabase.auth.signInWithPassword({
