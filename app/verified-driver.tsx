@@ -25,6 +25,17 @@ type Stop = {
 };
 export default function VerifiedDriver() {
   const { profile, session } = useAuth();
+  if (!supabase || !session || profile?.role !== "driver")
+    return (
+      <View style={s.empty}>
+        <Text>Verified driver access required.</Text>
+        <Link href="/account">Open account</Link>
+      </View>
+    );
+  return <DriverPanel key={session.user.id} />;
+}
+function DriverPanel() {
+  const { profile, session } = useAuth();
   const [buses, setBuses] = useState<Bus[]>([]);
   const [vehicle, setVehicle] = useState<Bus | null>(null);
   const [consent, setConsent] = useState(false);
@@ -33,7 +44,8 @@ export default function VerifiedDriver() {
   > | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [stops, setStops] = useState<Stop[]>([]);
+  const [routeStops, setRouteStops] = useState<{ routeId: string; stops: Stop[] } | null>(null);
+  const stops = routeStops?.routeId === vehicle?.route_id ? (routeStops?.stops ?? []) : [];
   useEffect(() => {
     if (!supabase || profile?.role !== "driver") return;
     const c = supabase;
@@ -70,12 +82,12 @@ export default function VerifiedDriver() {
       .order("sequence")
       .limit(120)
       .then(({ data, error }) => {
-        if (alive) setStops(error ? [] : (data as unknown as Stop[]));
+        if (alive) setRouteStops({routeId: vehicle.route_id, stops: error ? [] : (data as unknown as Stop[])});
       });
     return () => {
       alive = false;
     };
-  }, [vehicle?.id]);
+  }, [vehicle?.route_id]);
   useEffect(() => {
     if (profile?.role !== "driver") return;
     let alive = true;
@@ -128,6 +140,7 @@ export default function VerifiedDriver() {
     try {
       await startDriverTracking({
         vehicleId: vehicle.id,
+        ownerId: session.user.id,
         auth: {
           url: cfg.url,
           publicKey: cfg.key,

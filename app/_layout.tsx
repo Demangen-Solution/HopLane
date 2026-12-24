@@ -15,7 +15,7 @@ function TrackingAuthBridge() {
     const uid = session?.user.id ?? null;
     const old = previous.current;
     previous.current = uid;
-    if (old && old !== uid) {
+    if (!uid || (old && old !== uid)) {
       void stopDriverTracking().catch(() => {});
       return;
     }
@@ -29,7 +29,7 @@ function TrackingAuthBridge() {
           url: c.url,
           publicKey: c.key,
           accessToken: session.access_token,
-        }).catch(() => {});
+        }, session.user.id).catch(() => {});
     }
   }, [session?.access_token, session?.user.id, initializing]);
   return null;

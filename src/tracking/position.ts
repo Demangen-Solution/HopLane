@@ -69,3 +69,11 @@ export function rpcPayload(shiftId: string, point: Position) {
     p_observed: new Date(point.observedAt).toISOString(),
   };
 }
+
+/** Reject legacy persisted shifts with no provable owner, and never transfer
+ * a location-publishing session to a different authenticated account. */
+export function trackingOwnerMatches(storedOwner: unknown, authenticatedOwner: unknown) {
+  const valid = (v: unknown) => typeof v === "string" &&
+    /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
+  return valid(storedOwner) && valid(authenticatedOwner) && storedOwner === authenticatedOwner;
+}

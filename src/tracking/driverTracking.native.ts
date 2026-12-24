@@ -14,6 +14,7 @@ import type { StartTracking } from "./driverTracking";
 import {
   latestFresh,
   shiftActive,
+  trackingOwnerMatches,
   type Position,
   type Shift,
 } from "./position";
@@ -29,6 +30,7 @@ const TASK = "hoplane-driver-tracking-v1";
 const STORAGE = "hoplane-driver-shift-v1";
 type Stored = {
   shift: Shift;
+  ownerId?: string;
   active: boolean;
   auth: TrackingAuth;
   queued: Position | null;
@@ -80,6 +82,16 @@ async function endSession(session: Stored | null) {
     await trackingRpc(session.auth, "stop_bus_shift", {
       p_shift: session.shift.id,
     });
+    await clear();
+  }
+}
+// Stop and remove old local credentials even when the old server lease cannot
+// be ended with its expired token. Server expiry still applies to that lease.
+async function discardForeignShift(session: Stored) {
+  try {
+    await endSession(session);
+  } catch {
+    await stopOS();
     await clear();
   }
 }
@@ -147,6 +159,10 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
   async ({ data, error }) => {
     await serialized(async () => {
       const s = await load();
+      if (s && !trackingOwnerMatches(s.ownerId, s.ownerId)) {
+        try { await discardForeignShift(s); } catch {}
+        return;
+      }
       if (!s || !s.active || !shiftActive(s.shift, Date.now())) {
         try {
           await endSession(s);
@@ -218,7 +234,7 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
 
 export function startDriverTracking(input: StartTracking): Promise<Shift> {
   return serialized(async () => {
-    if (!input.consent || AppState.currentState !== "active") {
+    if (!trackingOwnerMatches(input.ownerId, input.ownerId) || !input.consent || AppState.currentState !== "active") {
       throw new Error(
         "Approve location sharing and start tracking while the app is open.",
       );
@@ -228,7 +244,11 @@ export function startDriverTracking(input: StartTracking): Promise<Shift> {
         "Install the native development build to enable background tracking.",
       );
     }
-    const existing = await load();
+    let existing = await load();
+    if (existing && !trackingOwnerMatches(existing.ownerId, input.ownerId)) {
+      await discardForeignShift(existing);
+      existing = null;
+    }
     if (existing?.active && shiftActive(existing.shift, Date.now())) {
       throw new Error("Stop the current shift before starting another.");
     }
@@ -268,6 +288,7 @@ export function startDriverTracking(input: StartTracking): Promise<Shift> {
     }
     const session: Stored = {
       shift,
+      ownerId: input.ownerId,
       vehicleId: input.vehicleId,
       active: true,
       auth: input.auth,
@@ -301,10 +322,14 @@ export function startDriverTracking(input: StartTracking): Promise<Shift> {
     return shift;
   });
 }
-export function updateTrackingAuth(auth: TrackingAuth): Promise<void> {
+export function updateTrackingAuth(auth: TrackingAuth, ownerId: string): Promise<void> {
   return serialized(async () => {
     const s = await load();
     if (!s) return;
+    if (!trackingOwnerMatches(s.ownerId, ownerId)) {
+      await discardForeignShift(s);
+      return;
+    }
     if (auth.url !== s.auth.url || auth.publicKey !== s.auth.publicKey)
       throw new Error("Tracking session project mismatch");
     const refreshed = { ...s, auth };
