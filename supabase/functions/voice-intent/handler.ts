@@ -141,7 +141,7 @@ export function createHandler(
         const result = await transport("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
           headers: {"Content-Type":"application/json", Authorization:"Bearer "+config.openrouterKey},
-          redirect:"error", signal:AbortSignal.timeout(12000),
+          redirect:"error", signal:AbortSignal.timeout(20000),
           body:JSON.stringify({
             model:config.openrouterModel,
             messages:[{role:"system",content:instruction},{role:"user",content:JSON.stringify({transcript})}],
