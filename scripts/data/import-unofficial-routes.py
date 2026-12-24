@@ -5,7 +5,7 @@
 
 Only names and stop order are taken. Sources spell one stop many ways, so spellings are
 joined here; without that no change of bus could be found. Places that merely sound alike
-are kept apart. Nothing is added that a source did not list."""
+are kept apart. Only the stops in `local` are added."""
 import csv, json, re, sys
 from pathlib import Path
 
@@ -85,13 +85,25 @@ def stop_names(raw):
         if not out or out[-1] != name: out.append(name)
     return out
 
+# HopLane's owner knows these stops on M.A. Jinnah Road (24 December 2026); no list has them. Coming from
+# Mobile Market Saddar a bus reaches Saeed Manzil, then Dil Pasand, then Urdu Bazar and Jama Cloth.
+local = ["Saeed Manzil", "Dil Pasand"]
+before, after = {"Mobile Market Saddar", "Gul Plaza", "Tibet Center", "Radio Pakistan", "Plaza", "M.A. Jinnah Road"}, {"Urdu Bazar", "Jama Cloth Market"}
+def with_local(stops):
+    out = []
+    for name in stops:
+        if out and out[-1] in before and name in after: out += local
+        elif out and out[-1] in after and name in before: out += local[::-1]
+        out.append(name)
+    return out
+
 notes = [("adhoore", "Some stops are missing from this list."), ("tarteeb", "The stop order may be wrong."), ("mukhtalif", "Sources disagree on this route.")]
 kinds = {"Local bus/minibus/coach": "bus", "Chinchi / Qingqi": "chingchi"}
 rows, seen = [], set()
 for r in csv.DictReader(open(sys.argv[1], encoding="utf-8-sig")):
     kind = kinds.get(r["category"])
     if not kind: continue
-    stops = stop_names(r["stops_in_order"])
+    stops = with_local(stop_names(r["stops_in_order"]))
     if len(stops) < 2: print("skipped, fewer than two places:", r["route_code"], file=sys.stderr); continue
     if (kind, r["route_code"]) in seen: sys.exit(f"duplicate {kind} {r['route_code']}")
     seen.add((kind, r["route_code"]))

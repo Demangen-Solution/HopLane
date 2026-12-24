@@ -6,6 +6,7 @@ import AppTabs, { activeTab } from "../src/ui/AppTabs";
 import InstallBanner from "../src/ui/InstallBanner";
 import { color, fontFiles } from "../src/ui/theme";
 import { AuthProvider, useAuth } from "../src/auth/AuthProvider";
+import { SignInGate } from "../src/auth/Account";
 import { parsePublicConfig } from "../src/auth/validation";
 import {
   updateTrackingAuth,
@@ -54,16 +55,25 @@ const titles = {
   admin: "Administration | HopLane",
   family: "Private trip | HopLane",
 };
+// The website, the account form and a family member's private link need no account.
+const open = new Set(["for-drivers", "about", "account", "family", "+not-found", ...(web ? ["index"] : [])]);
+function Gate({ screen, children }: { screen: string; children: React.ReactElement }) {
+  const { configured, initializing, member } = useAuth();
+  if (!configured || member || open.has(screen)) return children;
+  return initializing ? <View style={{ flex: 1, backgroundColor: color.sheet }} /> : <SignInGate />;
+}
 /** The website pages stand alone; app screens get tabs, at the side when wide. */
 function Frame() {
-  const tab = activeTab(usePathname(), !web);
+  const { configured, member } = useAuth();
+  const here = activeTab(usePathname(), !web);
+  const tab = member || !configured ? here : null;
   const side = useWindowDimensions().width >= 900;
   return (
     <View style={{ flex: 1 }}>
       <InstallBanner />
       <View style={{ flex: 1, flexDirection: side ? "row-reverse" : "column", backgroundColor: color.sheet }}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.sheet } }}>
+          <Stack screenLayout={({ route, children }) => <Gate screen={route.name}>{children}</Gate>} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.sheet } }}>
             {Object.entries(titles).map(([name, title]) => (
               <Stack.Screen key={name} name={name} options={{ title }} />
             ))}

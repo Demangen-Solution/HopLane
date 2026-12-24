@@ -8,6 +8,7 @@ import { color, font } from "../src/ui/theme";
 import { fareText } from "../src/routes/planTrips";
 import { board, cancel, getOff } from "../src/routes/trip";
 import { setTrip, useTrip } from "../src/routes/tripStore";
+import Points from "../src/rewards/Points";
 export default function TripScreen() {
   const trip = useTrip();
   if (!trip)
@@ -62,6 +63,11 @@ export default function TripScreen() {
       {trip.status === "arrived" && (
         <View style={ui.panel}>
           <Text style={ui.heading}>You arrived ✓</Text>
+          {trip.pointsId ? (
+            <Points tripId={trip.pointsId} />
+          ) : (
+            <Text style={ui.note}>This trip wasn't registered online when it started, so it earns no points.</Text>
+          )}
           <Link href="/plan" replace style={ui.link}>Plan another trip</Link>
         </View>
       )}

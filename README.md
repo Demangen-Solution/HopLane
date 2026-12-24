@@ -14,7 +14,9 @@ npm run web
 The Expo app shares web and native React Native code. Android development builds require the native SDK and device verification. A previous online load is required for the web offline shell.
 
 ## Karachi routes
-The planner holds 201 real routes: 17 Peoples Bus routes, the Green and Orange metro lines, and 108 local bus and 74 chingchi routes from riders' lists, which the app marks as unconfirmed. It gives stop names, changes and reported fare ranges. Operators don't publish times or exact boarding points, so it gives none. [Sources and terms](data/routes/SOURCES.md).
+The planner holds 201 real routes: 17 Peoples Bus routes, the Green and Orange metro lines, and 108 local bus and 74 chingchi routes from riders' lists, which the app marks as unconfirmed. It gives stop names, changes and reported fare ranges. Operators don't publish times or exact boarding points, so it gives none. A search for an area such as Lyari shows its stops, mosques, grounds and markets, and each place leads to its nearest listed stop. [Sources and terms](data/routes/SOURCES.md).
+
+The app needs a free account; the website pages don't. A finished trip of 10 minutes or more earns 10 points, up to 4 trips a day, counted by the server. The rider reports these trips, so points have no cash value.
 
 Bus tracking and "I'm waiting" are a separate, checked catalogue in Supabase, which an admin fills and publishes. It refuses incomplete or expired data. Bike/car booking, partner redemption and monetization are future roadmap items.
 

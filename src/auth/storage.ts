@@ -3,8 +3,7 @@ export interface SessionStorage {
   setItem(key: string, value: string): Promise<void>;
   removeItem(key: string): Promise<void>;
 }
-// Browsers deliberately do not persist bearer tokens to localStorage. Reload
-// requires sign-in. A server-backed HttpOnly cookie can replace this later.
+// Lasts as long as the open app. storage.native and storage.web keep a session longer.
 export function memorySessionStorage(): SessionStorage {
   const values = new Map<string, string>();
   return {
