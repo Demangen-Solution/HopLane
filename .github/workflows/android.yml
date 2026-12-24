@@ -23,6 +23,7 @@ jobs:
     env:
       EXPO_PUBLIC_SUPABASE_URL: ${{ inputs.dev_backend && (inputs.dev_url || vars.HOPLANE_DEV_SUPABASE_URL) || '' }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ inputs.dev_backend && (inputs.dev_publishable_key || vars.HOPLANE_DEV_SUPABASE_PUBLISHABLE_KEY) || '' }}
+      EXPO_PUBLIC_FAMILY_SHARE_WEB_URL: ${{ inputs.dev_backend && 'https://hoplane.demangen.com' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
