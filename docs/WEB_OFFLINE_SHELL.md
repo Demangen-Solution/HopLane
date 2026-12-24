@@ -6,6 +6,9 @@ injected into the exported index only; no native UI or layout hook is necessary.
 Serve the entire dist on HTTPS or localhost, at the root of the origin. The
 build is a SPA; configure the host's normal navigation fallback to index.html.
 Do not route the worker URL to HTML; serve it as JavaScript.
+`vercel.json` sets this up for Vercel: the build, the SPA fallback for paths
+without a file extension, and basic security headers. `EXPO_PUBLIC_SUPABASE_URL`
+and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are project environment variables there.
 
 After the first online visit and successful service-worker installation, the
 user can reopen the public app shell and use its bundled demo route fixtures
