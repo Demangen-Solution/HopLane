@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import VoiceDestination from "../src/components/VoiceDestination";
 import TravelQuestionAudio from "../src/components/TravelQuestionAudio";
+import { findStops } from "../src/voice/stopSearch";
 import {
   Pressable,
   ScrollView,
@@ -75,9 +76,7 @@ function StopPicker({
   const [query, setQuery] = useState("");
   // A new object each time, so repeating the same words applies them again.
   useEffect(()=>{if(suggestion)setQuery(suggestion.text);},[suggestion]);
-  const hits = stops.filter((st) =>
-    st.name.toLowerCase().includes(query.toLowerCase().trim()),
-  );
+  const hits = findStops(stops, query);
   return (
     <View style={s.card}>
       <Text style={s.title}>{title}</Text>

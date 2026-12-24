@@ -4,12 +4,18 @@ Browser/native planner always offers editable text and explicit exact destinatio
 
 Server functions authenticate with Supabase Auth, apply bounded input, a per-isolate rate limit and a shared database allowance (migration 020: per person 5 text or 3 audio calls a minute, 60 or 40 a day, and 1,000 of each kind a day for everyone), and forward only the necessary transcript or audio. The configured AI provider returns suggestions, never routes, geocodes, booking actions or live transport claims. The strict extraction validator rejects unexpected fields, invented quote snippets and invalid ranges, but numeric interpretation still requires passenger review.
 
+## Urdu
+
+- The app speaks sentences written in Urdu script with an Urdu voice. Without one it uses a Hindi voice with the same sentence in Hindi script. With neither it stays silent and says so on screen. Never pass Roman Urdu to a voice: it is read letter by letter.
+- The stop search compares how names sound, so "نمائش", "नुमाइश" and "Numaish chowrangi" find the stop "Numaish" without any AI call. The passenger still picks the stop.
+- Recordings are transcribed as Urdu, and the extraction instruction covers Urdu, Roman Urdu, Hindi and English amounts such as "ڈیڑھ سو" (150).
+
 ## Server-side secrets
 
 Set these in your own Supabase project Edge Function secrets (not Expo public variables, source files, or chat):
 
 - `AI_PROVIDER=openai` (default). Set `OPENAI_API_KEY`, `OPENAI_INTENT_MODEL` (an available model supporting Responses API Structured Outputs), and `OPENAI_AUDIO_MODEL` (an available file-transcription model).
-- Optional alternative: explicitly set `AI_PROVIDER=openrouter`, `OPENROUTER_API_KEY`, `OPENROUTER_INTENT_MODEL` (explicit structured-output model), and `OPENROUTER_AUDIO_MODEL` (explicit compatible M4A transcription model). Check model availability, spend limits and retention settings. Never use an automatic model slug. The functions only use endpoints that do not train on the request, so free models usually fail with "No endpoints found matching your data policy"; use a paid model with a small spend limit. The function log shows why a provider refused a call.
+- Optional alternative: explicitly set `AI_PROVIDER=openrouter`, `OPENROUTER_API_KEY`, `OPENROUTER_INTENT_MODEL` (explicit structured-output model), and `OPENROUTER_AUDIO_MODEL` (explicit compatible M4A transcription model). Check model availability, spend limits and retention settings. Never use an automatic model slug. The functions only use endpoints that do not train on the request, so many free models fail with "No endpoints found matching your data policy". Free models that fit on 24 December 2026, still to be proven with a live call: `z-ai/glm-5.3:free` for text (on OpenRouter's zero-retention list) and `fish-audio/transcribe-2-pro:free` for audio (training policy not confirmed; the request is refused if it trains). Without credit OpenRouter allows roughly 50 free requests a day for the whole app. The function log shows why a provider refused a call.
 - Optional alternative: explicitly set `AI_PROVIDER=gemini` and `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_AUDIO_MODEL`. Never fall back to an unconfigured or differently selected provider.
 - `VOICE_ALLOWED_ORIGINS`: comma-separated exact web origins for the text intent function. Supabase provides `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
 

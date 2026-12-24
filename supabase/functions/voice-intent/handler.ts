@@ -146,7 +146,8 @@ export function createHandler(
             model:config.openrouterModel,
             messages:[{role:"system",content:instruction},{role:"user",content:JSON.stringify({transcript})}],
             response_format:{type:"json_schema",json_schema:{name:"travel_intent",strict:true,schema:outputSchema}},
-            max_tokens:512, stream:false,
+            // Reasoning models spend this allowance on thinking before they answer.
+            max_tokens:2048, stream:false,
             provider:{require_parameters:true,data_collection:"deny",allow_fallbacks:false},
           }),
         });

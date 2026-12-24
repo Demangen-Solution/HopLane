@@ -2,6 +2,7 @@ import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
 import * as SecureStore from "expo-secure-store";
 import * as Speech from "expo-speech";
+import { speakUrdu } from "../voice/speak";
 import {
   freshUpcoming,
   nextVoice,
@@ -143,9 +144,10 @@ async function updateUpcoming(s: Stored): Promise<Stored> {
         ]))
       ) {
         const attempt = Date.now();
-        Speech.speak(decision.phrase, { language: "ur-PK" });
-        next.voiceLastAttemptAt = attempt;
-        await save(next);
+        if (await speakUrdu(decision.phrase)) {
+          next.voiceLastAttemptAt = attempt;
+          await save(next);
+        }
       }
     } catch {
       /* Speech availability when locked/backgrounded depends on the native device. */
