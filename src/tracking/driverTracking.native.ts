@@ -23,6 +23,7 @@ import {
   readShiftLease,
   trackingRpc,
   RpcError,
+  endsShift,
   type TrackingAuth,
 } from "./rpc";
 
@@ -211,7 +212,7 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
             /* GPS upload already succeeded. */
           }
       } catch (e) {
-        if (e instanceof RpcError && [400, 401, 403, 404].includes(e.status)) {
+        if (endsShift(e)) {
           // Authorization or shift can no longer be proven: stop collecting.
           try {
             await endSession(s);
@@ -219,10 +220,13 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
             /* retry stop in foreground with refreshed auth */
           }
         } else {
+          const rejected = e instanceof RpcError && e.invalidPosition;
           await save({
             ...s,
-            queued,
-            error: "Connection interrupted; latest fresh position will retry.",
+            queued: rejected ? null : queued,
+            error: rejected
+              ? "GPS sample rejected. Check automatic date and time; tracking continues."
+              : "Connection interrupted; latest fresh position will retry.",
             upcoming: null,
             voice: nextVoice(s.voice, null, Date.now()).state,
           });

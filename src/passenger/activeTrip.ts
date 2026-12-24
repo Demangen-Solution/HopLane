@@ -151,6 +151,25 @@ export function freshFix(fix: Fix | null, now = Date.now()): fix is Fix {
     number(fix.observedAt, now - 15000, now + 2000)
   );
 }
+const MAX_CLOCK_OFFSET = 5 * 60_000;
+/** Milliseconds to add to this device's clock to compare it with server times.
+ * Zero when the server time fits inside the request window; otherwise the
+ * smallest correction that explains it. Implausible gaps are not corrected, so
+ * an old response still reads as stale. */
+export function serverClockOffset(
+  checkedAt: string,
+  requestedAt: number,
+  receivedAt: number,
+) {
+  const server = Date.parse(checkedAt);
+  const offset =
+    server > receivedAt
+      ? server - receivedAt
+      : server < requestedAt
+        ? server - requestedAt
+        : 0;
+  return Math.abs(offset) <= MAX_CLOCK_OFFSET ? offset : 0;
+}
 export function freshSnapshot(c: Context | null, now = Date.now()) {
   return !!c && number(Date.parse(c.checkedAt), now - 20000, now + 2000);
 }
@@ -179,11 +198,12 @@ export function canProgress(
   c: Context,
   fix: Fix | null,
   now = Date.now(),
+  serverNow = now,
 ): fix is Fix {
   const current = c.current;
   const leg = c.legs.find((l) => l.id === current?.legId);
   return (
-    freshSnapshot(c, now) &&
+    freshSnapshot(c, serverNow) &&
     !!current &&
     !!leg &&
     freshFix(fix, now) &&

@@ -23,6 +23,7 @@ import {
   parseTripId,
   planCatalogue,
   startArgs,
+  tripRejection,
 } from "../src/catalogue/planner";
 import type { Coord, Plan, Preference, Stop } from "../src/domain/routeEngine";
 
@@ -213,6 +214,15 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                 params: { tripId },
               } as never)
             }
+          />
+          <Button
+            title="Plan another trip"
+            onPress={() => {
+              // The server still refuses a second trip while one is active.
+              pendingTrip.current = false;
+              edit();
+              setTripId(null);
+            }}
           />
         </View>
       ) : (
@@ -418,7 +428,7 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                       void run(async () => {
                         if (pendingTrip.current)
                           throw new Error(
-                            "Previous trip submission is unresolved. Check your account before retrying.",
+                            "Previous trip submission is unresolved. Tap Resume active trip to check it before retrying.",
                           );
                         const latest = await loadCatalogue();
                         if (
@@ -446,15 +456,20 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                         if (!supabase) throw new Error("Service unavailable");
                         const { data: authState } = await supabase.auth.getSession();
                         if (authState.session?.user.id !== accountId) throw new Error("Account changed; reopen the planner.");
+                        const args = startArgs(matching, criteria);
                         pendingTrip.current = true;
-                        const { data, error } = await supabase.rpc(
+                        const { data, error, status } = await supabase.rpc(
                           "start_transit_trip",
-                          startArgs(matching, criteria),
+                          args,
                         );
-                        if (error)
+                        if (error) {
+                          const rejected = tripRejection(status, error.message);
+                          if (rejected) pendingTrip.current = false;
                           throw new Error(
-                            "Trip creation could not be confirmed. Check your account before starting another trip.",
+                            rejected ??
+                              "Trip creation could not be confirmed. Tap Resume active trip to check before starting another trip.",
                           );
+                        }
                         setTripId(parseTripId(data));
                       })
                     }

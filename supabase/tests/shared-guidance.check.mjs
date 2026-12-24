@@ -14,6 +14,7 @@ try {
  for(const f of ["001_core.sql","002_driver_sessions.sql","003_trip_api.sql","004_smart_stop.sql","005_realtime_events.sql","006_trip_progress.sql","007_trip_rewards.sql","008_family_share.sql"])
   await db.exec(await readFile(new URL("../migrations/"+f,import.meta.url),"utf8"));
  await db.exec(await readFile(new URL("../migrations/012_shared_transport_catalogue.sql",import.meta.url),"utf8"));
+ await db.exec(await readFile(new URL("../migrations/018_unpublish_unknown_guidance.sql",import.meta.url),"utf8"));
  await db.query("insert into auth.users values($1,'{}'),($2,'{}')",[admin,passenger]);await db.query("update public.profiles set role='admin' where id=$1",[admin]);
  await db.exec("set role anon"); assert.deepEqual(await select(),[]); await assert.rejects(()=>publish()); await assert.rejects(()=>db.query("select * from public.shared_transport_journeys"));
  await db.exec("reset role");await db.query("select set_config('request.jwt.claim.sub',$1,false)",[passenger]);await db.exec("set role authenticated");await assert.rejects(()=>publish());
@@ -25,7 +26,7 @@ try {
  await db.query("update public.shared_transport_journeys set verified_at=null,expires_at=now()+interval '1 day' where id=$1",[route]);
  await db.exec("set role anon");assert.deepEqual(await select(),[]);await db.exec("reset role");
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[admin]);await db.exec("set role authenticated");
- await db.query("select public.publish_shared_guidance($1,$2,$3::jsonb,$4,now()+interval '1 day',$5)",[...payload,route]);await db.query("select public.unpublish_shared_guidance($1)",[route]);
+ await db.query("select public.publish_shared_guidance($1,$2,$3::jsonb,$4,now()+interval '1 day',$5)",[...payload,route]);await db.query("select public.unpublish_shared_guidance($1)",[route]);await assert.rejects(()=>db.query("select public.unpublish_shared_guidance($1)",[passenger]),/unknown guidance/);
  await db.exec("reset role;set role anon");assert.deepEqual(await select(),[]);
  console.log("PASS: migration 012, admin-only curate/revoke, public verified read, mode filter, unverified/expired/empty fail closed");
 } finally {await db.close();}

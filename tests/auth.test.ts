@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   parsePublicConfig,
   parseProfile,
+  keepsLoadedProfile,
   canOperateDriver,
   canOperateAdmin,
   validateAccountForm,
@@ -101,4 +102,12 @@ test("interrupted secure write preserves previous session", async () => {
   rejectNextChunk = true;
   await assert.rejects(store.setItem("session", "new"));
   assert.equal(await store.getItem("session"), "original");
+});
+test("tab refocus keeps the open account's profile; sign-out or another account clears it", () => {
+  assert.equal(keepsLoadedProfile("SIGNED_IN", "p", "p"), true);
+  assert.equal(keepsLoadedProfile("USER_UPDATED", "p", "p"), true);
+  assert.equal(keepsLoadedProfile("SIGNED_IN", "p", "other"), false);
+  assert.equal(keepsLoadedProfile("SIGNED_IN", undefined, "p"), false);
+  assert.equal(keepsLoadedProfile("SIGNED_OUT", "p", undefined), false);
+  assert.equal(keepsLoadedProfile("SIGNED_OUT", "p", "p"), false);
 });

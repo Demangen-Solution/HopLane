@@ -4,6 +4,7 @@ import {
   parseContext,
   freshFix,
   freshSnapshot,
+  serverClockOffset,
   freshVehicle,
   canProgress,
   waitingActive,
@@ -114,4 +115,17 @@ test("terminal reward must be server-provided and not demo", () => {
       id(1),
     ),
   );
+});
+test("a wrong phone clock is corrected, an implausibly old response is not", () => {
+  const at = (ms: number) => new Date(now + ms).toISOString();
+  // Server time inside the request window: clocks agree, no correction.
+  assert.equal(serverClockOffset(at(500), now, now + 1000), 0);
+  // Phone 10 s behind and 40 s ahead of the server.
+  assert.equal(serverClockOffset(at(10500), now, now + 500), 10000);
+  assert.equal(serverClockOffset(at(-40000), now, now + 500), -40000);
+  assert.equal(serverClockOffset(at(-3600000), now, now + 500), 0);
+  const behind = { ...snapshot, checkedAt: at(10000) };
+  assert(!freshSnapshot(behind, now));
+  assert(canProgress(behind, fix, now, now + 10000));
+  assert(!canProgress(behind, fix, now, now + 31000));
 });

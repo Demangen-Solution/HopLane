@@ -17,6 +17,7 @@ import {
   distance,
   freshFix,
   freshSnapshot,
+  serverClockOffset,
   freshVehicle,
   validId,
   waitingActive,
@@ -122,6 +123,7 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
   const [gpsEnabled, setGpsEnabled] = useState(false);
   const [fix, setFix] = useState<Fix | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [clockOffset, setClockOffset] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const alive = useRef(false),
@@ -161,8 +163,10 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
     const epoch = generation.current;
     const valid = () => alive.current && generation.current === epoch;
     try {
+      const requestedAt = Date.now();
       const c = await api.readTrip(owner, trip);
       if (valid()) {
+        setClockOffset(serverClockOffset(c.checkedAt, requestedAt, Date.now()));
         setContext(c);
         setConnection(true);
         const leg = c.legs.find((l) => l.id === c.current?.legId);
@@ -200,7 +204,10 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
   }, [active, refresh]);
   const current = context?.current;
   const currentLeg = context?.legs.find((l) => l.id === current?.legId);
-  const connected = active && connection && freshSnapshot(context, now);
+  // Server timestamps are compared with server time; a phone clock a few
+  // seconds off must not disable the whole journey.
+  const serverNow = now + clockOffset;
+  const connected = active && connection && freshSnapshot(context, serverNow);
   useEffect(() => {
     setSelected(null);
     latest.current = 0;
@@ -274,20 +281,20 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
       !current ||
       mutation.current ||
       busy ||
-      !canProgress(context, fix, now) ||
+      !canProgress(context, fix, now, serverNow) ||
       fix.observedAt <= latest.current + 2000
     )
       return;
     latest.current = fix.observedAt;
     void asyncAction(async () => {
-      const r = await api.confirmArrival(current.legId, fix);
+      const r = await api.confirmArrival(current.legId, fix, clockOffset);
       if (r.leg_complete)
         return r.trip_complete
           ? "Journey completed by server."
           : "Leg complete; next step ready.";
       return "Arrival awaiting another accurate GPS sample.";
     }, "Arrival checked.");
-  }, [connected, context, fix, current, now, busy, asyncAction]);
+  }, [connected, context, fix, current, now, serverNow, clockOffset, busy, asyncAction]);
   useEffect(() => {
     if (context && context.status !== "active") {
       setGpsEnabled(false);
@@ -311,7 +318,7 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
     }
   };
   const gpsValid = freshFix(fix, now);
-  const waiting = !!context && waitingActive(context, now);
+  const waiting = !!context && waitingActive(context, serverNow);
   const eligibleSelected = current?.vehicles.some((v) => v.id === selected);
   const waitTarget = current?.waiting?.vehicleId ?? null;
   return (
@@ -365,6 +372,7 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
               connected={connected}
               fix={gpsEnabled ? fix : null}
               now={now}
+              clockOffset={clockOffset}
             />
           )}
           {context.status === "active" && current && currentLeg && (
@@ -393,6 +401,7 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
                   fix={gpsEnabled && gpsValid ? fix : null}
                   connected={connected}
                   now={now}
+                  serverNow={serverNow}
                 />
                 <Text style={s.note}>
                   GPS is used only during this foreground journey for stop and
@@ -432,10 +441,10 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
                   {current.vehicles.map((v) => {
                     const eta =
                       connected &&
-                      freshVehicle(v, now) &&
+                      freshVehicle(v, serverNow) &&
                       currentLeg.status === "pending" &&
                       etaContext?.legId === current.legId
-                        ? estimateBusEta(etaContext, v.id, now)
+                        ? estimateBusEta(etaContext, v.id, serverNow)
                         : null;
                     return (
                       <Pressable
@@ -458,7 +467,7 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
                         <Text style={s.title}>{v.label}</Text>
                         <Text style={s.note}>
                           {v.position
-                            ? (freshVehicle(v, now) && connected
+                            ? (freshVehicle(v, serverNow) && connected
                                 ? "Fresh GPS"
                                 : "Last known GPS · not live") +
                               " · " +

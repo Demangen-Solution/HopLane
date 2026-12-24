@@ -185,6 +185,19 @@ export function startArgs(plan: Plan, criteria: Criteria, now = Date.now()) {
     ),
   };
 }
+/** A 4xx answer means the server rolled the request back, so no trip exists.
+ * No answer, a timeout or a 5xx leaves the outcome unknown: returns null. */
+export function tripRejection(
+  status: number,
+  message: string | undefined,
+): string | null {
+  if (status < 400 || status >= 500 || status === 408) return null;
+  if (/active trip exists/i.test(message ?? ""))
+    return "Trip not created: you already have an active trip. Use Resume active trip to open or cancel it first.";
+  if (/exceeds budget/i.test(message ?? ""))
+    return "Trip not created: the current fare is above your budget.";
+  return "Trip not created. Refresh the routes, check your choices and try again.";
+}
 export function parseTripId(value: unknown) {
   return id(value);
 }

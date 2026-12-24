@@ -8,10 +8,21 @@ export type TrackingAuth = {
 };
 export class RpcError extends Error {
   readonly status: number;
-  constructor(status: number) {
+  /** The server refused this one GPS sample; the shift itself is still valid. */
+  readonly invalidPosition: boolean;
+  constructor(status: number, invalidPosition = false) {
     super(`Tracking API request failed (${status})`);
     this.status = status;
+    this.invalidPosition = invalidPosition;
   }
+}
+/** Only a lost authorization or shift ends tracking, not one rejected sample. */
+export function endsShift(error: unknown) {
+  return (
+    error instanceof RpcError &&
+    !error.invalidPosition &&
+    [400, 401, 403, 404].includes(error.status)
+  );
 }
 export async function trackingRpc<T>(
   auth: TrackingAuth,
@@ -56,7 +67,14 @@ async function request<T>(
       },
       body: body ? JSON.stringify(body) : undefined,
     });
-    if (!response.ok) throw new RpcError(response.status);
+    if (!response.ok) {
+      // Match the one known message only; never surface server text.
+      const detail = await response.text().catch(() => "");
+      throw new RpcError(
+        response.status,
+        response.status === 400 && detail.includes("invalid or stale position"),
+      );
+    }
     const content = await response.text();
     return (content ? JSON.parse(content) : null) as T;
   } finally {

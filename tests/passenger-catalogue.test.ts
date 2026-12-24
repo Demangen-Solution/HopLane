@@ -7,6 +7,7 @@ import {
   parseTripId,
   planCatalogue,
   startArgs,
+  tripRejection,
 } from "../src/catalogue/planner.ts";
 const uid = (i: number) =>
   `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
@@ -89,4 +90,14 @@ test("budget/time/direction constraints and revalidation", () => {
   assert.throws(() =>
     criteriaFor(c.origin, c.destination, "1e3", "20", "balanced"),
   );
+});
+test("only a definite server rejection allows a retry; unknown outcomes stay locked", () => {
+  assert.match(
+    tripRejection(400, "active trip exists; resume or cancel it first") ?? "",
+    /Resume active trip/,
+  );
+  assert.match(tripRejection(400, "trip exceeds budget") ?? "", /budget/);
+  assert.match(tripRejection(403, undefined) ?? "", /not created/);
+  for (const status of [0, 200, 408, 500, 502, 503, 504])
+    assert.equal(tripRejection(status, "active trip exists"), null);
 });

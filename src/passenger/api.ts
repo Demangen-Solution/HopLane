@@ -51,12 +51,13 @@ export async function board(leg: string, vehicle: string) {
   )
     throw Error("Boarding was not confirmed.");
 }
-export async function confirmArrival(leg: string, fix: Fix) {
+/** `clockOffset` turns this device's fix time into server time. */
+export async function confirmArrival(leg: string, fix: Fix, clockOffset = 0) {
   if (!validId(leg)) throw Error("Invalid leg.");
   const result = await rpc("confirm_leg_arrival", {
     p_leg: leg,
     ...gps(fix),
-    p_observed: new Date(fix.observedAt).toISOString(),
+    p_observed: new Date(fix.observedAt + clockOffset).toISOString(),
   });
   if (
     !result ||

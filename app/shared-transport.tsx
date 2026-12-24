@@ -50,7 +50,7 @@ export default function SharedTransport() {
       if (error) { await cachedFallback(); return; }
       const verified=parseVerifiedJourneys(data,origin,destination,mode);
       setResults(verified);
-      await sharedCache.save(verified).catch(()=>{});
+      await sharedCache.save(verified,Date.now(),{origin,destination,mode}).catch(()=>{});
     } catch { await cachedFallback(); }
     finally { setBusy(false); }
   }
