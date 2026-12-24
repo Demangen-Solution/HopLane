@@ -1,0 +1,42 @@
+import {PGlite} from '@electric-sql/pglite';
+import {postgis} from '@electric-sql/pglite-postgis';
+import {readFile,readdir} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const db=new PGlite({extensions:{postgis}});await db.waitReady;
+const passenger='00000000-0000-0000-0000-000000000001',driver='00000000-0000-0000-0000-000000000002';
+const query=async(sql,args=[])=>(await db.query(sql,args)).rows;
+const as=async(uid)=>{await db.exec('reset role');await query("select set_config('request.jwt.claim.sub',$1,false)",[uid]);await db.exec('set role authenticated');};
+try {
+ await db.exec("create schema auth;create schema extensions;create role anon;create role authenticated;create table auth.users(id uuid primary key,raw_user_meta_data jsonb);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth,extensions to authenticated;grant execute on function auth.uid() to authenticated;alter default privileges in schema public grant execute on functions to anon,authenticated;");
+ const dir=new URL('../migrations/',import.meta.url);for(const f of (await readdir(dir)).filter(f=>/^\d{3}_.+\.sql$/.test(f)).sort())await db.exec(await readFile(new URL(f,dir),'utf8'));
+ await query("insert into auth.users values($1,'{}'),($2,'{}')",[passenger,driver]);await query("update public.profiles set role='driver' where id=$1",[driver]);
+ const route=(await query("insert into public.routes(name,direction) values('Dummy bus','East') returning id"))[0].id;
+ const stops=(await query("insert into public.stops(name,location) values('A',extensions.st_setsrid(extensions.st_makepoint(67,24.8),4326)::extensions.geography),('B',extensions.st_setsrid(extensions.st_makepoint(67.01,24.8),4326)::extensions.geography),('C',extensions.st_setsrid(extensions.st_makepoint(67.02,24.8),4326)::extensions.geography) returning id")).map(x=>x.id);
+ await query("insert into public.route_stops(route_id,stop_id,sequence,minutes_from_previous) values($1,$2,0,0),($1,$3,1,5),($1,$4,2,5)",[route,...stops]);
+ const bus=(await query("insert into public.vehicles(route_id,label,verified) values($1,'Test bus',true) returning id",[route]))[0].id;
+ await query('insert into public.driver_assignments(driver_id,vehicle_id) values($1,$2)',[driver,bus]);await as(driver);
+ const shift=(await query('select public.start_bus_shift($1) id',[bus]))[0].id;
+ await db.exec('reset role');const trip=(await query("insert into public.trips(passenger_id,origin,destination,status) values($1,'{\"lat\":24.8,\"lon\":67}','{\"lat\":24.8,\"lon\":67.02}','active') returning id",[passenger]))[0].id;
+ const [walk,first,transfer,second]=(await query("insert into public.trip_legs(trip_id,sequence,kind,route_id,boarding_stop,alighting_stop) values($1,0,'walk',null,null,null),($1,1,'bus',$2,$3,$4),($1,2,'walk',null,null,null),($1,3,'bus',$2,$4,$5) returning id,sequence",[trip,route,...stops])).sort((a,b)=>a.sequence-b.sequence).map(x=>x.id);
+ await as(passenger);
+ await assert.rejects(()=>query('select public.mark_waiting($1,null,24.8,67,8)',[first]),/current bus leg required/);
+ await assert.rejects(()=>query('select public.mark_waiting($1,null,24.8,67.01,8)',[second]),/current bus leg required/);
+ // Simulate a residual invalid future wait from an older app. The driver must not see it and boarding must refuse.
+ await db.exec('reset role');await query("insert into public.waiting_intents(trip_id,leg_id,passenger_id,route_id,stop_id,expires_at) values($1,$2,$3,$4,$5,now()+interval '10 minutes')",[trip,second,passenger,route,stops[1]]);
+ await as(driver);assert.equal(Number((await query('select public.driver_waiting_count($1,$2) n',[shift,stops[1]]))[0].n),0);
+ await as(passenger);await assert.rejects(()=>query('select public.confirm_bus_boarding($1,$2)',[second,bus]),/current bus leg required/);
+ const arrive=async(leg,lon)=>{await query("select public.confirm_leg_arrival($1,24.8,$2,8,now()-interval '3 seconds')",[leg,lon]);return (await query('select public.confirm_leg_arrival($1,24.8,$2,8,now()) r',[leg,lon]))[0].r;};
+ assert.equal((await arrive(walk,67)).leg_complete,true);
+ const wait=(await query('select public.mark_waiting($1,null,24.8,67,8) id',[first]))[0].id;
+ assert.equal((await query('select public.mark_waiting($1,null,24.8,67,8) id',[first]))[0].id,wait);
+ await as(driver);assert.equal(Number((await query('select public.driver_waiting_count($1,$2) n',[shift,stops[0]]))[0].n),1);
+ await as(passenger);assert.equal((await query('select public.confirm_bus_boarding($1,$2) ok',[first,bus]))[0].ok,true);
+ assert.equal((await query('select public.confirm_bus_boarding($1,$2) ok',[first,bus]))[0].ok,true);
+ assert.equal((await arrive(first,67.01)).leg_complete,true);
+ await assert.rejects(()=>query('select public.mark_waiting($1,null,24.8,67.01,8)',[second]),/current bus leg required/);
+ assert.equal((await arrive(transfer,67.01)).leg_complete,true);
+ await query('select public.mark_waiting($1,null,24.8,67.01,8)',[second]);assert.equal((await query('select public.confirm_bus_boarding($1,$2) ok',[second,bus]))[0].ok,true);
+ assert.equal((await arrive(second,67.02)).trip_complete,true);
+ assert.equal((await query('select public.confirm_bus_boarding($1,$2) ok',[second,bus]))[0].ok,true);
+ console.log('PASS current leg controls, no future or residual waiting alerts, idempotent boarding, and valid transfer progression');
+}finally{await db.close();}
