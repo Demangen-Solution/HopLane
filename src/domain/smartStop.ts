@@ -100,6 +100,7 @@ export function confirmBoarding(
   if (
     active.routeId !== bus.routeId ||
     active.direction !== bus.direction ||
+    !bus.upcomingStopIds.includes(active.stopId) ||
     (active.vehicleId !== null && active.vehicleId !== bus.id)
   )
     throw new Error("Wrong bus");

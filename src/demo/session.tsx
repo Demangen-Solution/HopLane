@@ -19,6 +19,7 @@ import { awardTrip, walletBalance } from "../domain/rewards";
 import type { Credit } from "../domain/rewards";
 import { demoStops, demoDestination } from "./fixtures";
 import { offlineCache } from "../offline";
+import { demoVehicle } from "./vehicle";
 export type Chosen = { destination: string; plan: Plan };
 export type DemoModel = {
   chosen: Chosen | null;
@@ -59,17 +60,7 @@ function stopsForPlan(p: Plan): JourneyStep[] {
   });
 }
 function currentBus(m: DemoModel, suffix = "1"): Vehicle | null {
-  if (!m.journey || !m.chosen) return null;
-  const l = m.chosen.plan.legs[m.journey.index];
-  if (!l || l.kind !== "bus") return null;
-  return {
-    id: `${l.routeId}-${suffix}`,
-    routeId: l.routeId,
-    direction: l.direction,
-    upcomingStopIds: [l.board],
-    verified: true,
-    fresh: m.online,
-  };
+  return demoVehicle(m.journey, m.chosen?.plan ?? null, m.online, suffix);
 }
 function countFor(m: DemoModel, suffix = "1") {
   const bus = currentBus(m, suffix);
@@ -194,7 +185,9 @@ function useSession() {
       }),
     tickBus: () =>
       setModel((m) =>
-        m.online
+        !currentBus(m)
+          ? m
+          : m.online
           ? {
               ...m,
               distanceAlong: Math.min(2500, m.distanceAlong + 500),

@@ -7,7 +7,9 @@ export default function Driver() {
   const a = useDemoSession(),
     m = a.model;
   const previous = useRef("");
-  const announcement = `${a.waitingCount} passengers waiting at the next demo stop.`;
+  const announcement = a.currentVehicle
+    ? `${a.waitingCount} passengers waiting at the next demo stop.`
+    : "No upcoming bus leg."
   const key = `${a.currentVehicle?.id ?? "none"}:${a.waitingCount}`;
   useEffect(() => {
     if (!m.online || !a.currentVehicle || previous.current === key) return;
@@ -58,7 +60,8 @@ export default function Driver() {
         <Pressable
           accessibilityRole="button"
           onPress={a.tickBus}
-          style={s.button}
+          disabled={!a.currentVehicle}
+          style={[s.button, !a.currentVehicle && { opacity: 0.45 }]}
         >
           <Text style={s.buttonText}>Simulate vehicle moving</Text>
         </Pressable>
