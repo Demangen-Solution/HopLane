@@ -130,6 +130,29 @@ export function createHandler(
         return reply(429, { error: "Please try again later." });
       // Only the transcript is sent to the configured AI provider.
       // Never forward user token, account information or location metadata.
+      if (config.provider === "openrouter") {
+        const result = await transport("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {"Content-Type":"application/json", Authorization:"Bearer "+config.openrouterKey},
+          redirect:"error", signal:AbortSignal.timeout(12000),
+          body:JSON.stringify({
+            model:config.openrouterModel,
+            messages:[{role:"system",content:instruction},{role:"user",content:JSON.stringify({transcript})}],
+            response_format:{type:"json_schema",json_schema:{name:"travel_intent",strict:true,schema:outputSchema}},
+            max_tokens:512, stream:false,
+            provider:{require_parameters:true,data_collection:"deny",allow_fallbacks:false},
+          }),
+        });
+        if (!result.ok) throw new Error("Provider unavailable.");
+        const data=await result.json();
+        if (!Array.isArray(data?.choices) || data.choices.length!==1) throw new Error("Unexpected output.");
+        const choice=data.choices[0];
+        if (choice?.finish_reason!=="stop" || choice?.message?.role!=="assistant" ||
+            choice.message.refusal || choice.message.tool_calls?.length || typeof choice.message.content!=="string")
+          throw new Error("Incomplete or unexpected output.");
+        const intent=validateIntent(JSON.parse(choice.message.content),transcript);
+        return reply(200,{intent,requiresConfirmation:true});
+      }
       if (config.provider === "openai") {
         const result = await transport("https://api.openai.com/v1/responses", {
           method: "POST",
