@@ -11,7 +11,8 @@ import {
 } from "react-native";
 import { supabase } from "../src/auth/client";
 import { readFamily } from "../src/family/api";
-import { fragmentToken, type FamilySnapshot } from "../src/family/share";
+import type { FamilySnapshot } from "../src/family/share";
+import { consumeFamilyLink, subscribeFamilyLinks } from "../src/family/browserLink";
 
 export default function FamilyViewer() {
   const [token, setToken] = useState<string | null>(null),
@@ -24,18 +25,16 @@ export default function FamilyViewer() {
     [now, setNow] = useState(Date.now());
   const request = useRef<AbortController | null>(null);
   useEffect(() => {
-    if (Platform.OS === "web" && typeof window !== "undefined") {
-      const fromFragment = fragmentToken(window.location.hash);
-      // Decode only the exact fragment format. Never use query params, logs, local storage or analytics.
-      if (window.location.hash)
-        window.history.replaceState(
-          window.history.state,
-          "",
-          window.location.pathname + window.location.search,
-        );
-      setToken(fromFragment);
-    }
     setReady(true);
+    if (Platform.OS !== "web") return;
+    setToken(consumeFamilyLink());
+    return subscribeFamilyLinks((next) => {
+      request.current?.abort();
+      setSnapshot(null);
+      setChecked(null);
+      setNotice("Checking private trip link…");
+      setToken(next);
+    });
   }, []);
   useFocusEffect(
     useCallback(() => {
