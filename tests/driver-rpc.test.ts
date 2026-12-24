@@ -111,3 +111,23 @@ test("one rejected GPS sample keeps the shift; lost authorization ends it", asyn
     globalThis.fetch = old;
   }
 });
+test("an already open shift is reported as such, without server text", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () =>
+    Response.json({ message: "already on shift" }, { status: 400 });
+  try {
+    await assert.rejects(
+      trackingRpc(
+        { url: "https://p.test", publicKey: "k", accessToken: "t" },
+        "start_bus_shift",
+        {},
+      ),
+      (e: unknown) =>
+        e instanceof RpcError &&
+        e.alreadyOnShift &&
+        !e.message.includes("shift"),
+    );
+  } finally {
+    globalThis.fetch = original;
+  }
+});

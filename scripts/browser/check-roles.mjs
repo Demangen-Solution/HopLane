@@ -166,7 +166,7 @@ try {
   });
   await check("signed out: unknown address shows a not-found screen, not a crash", async () => {
     await guest.page.goto(base + "/no-such-page");
-    await guest.see(/Unmatched Route|not found/i);
+    await guest.see("Page not found");
   });
 
   // ---------- Admin ----------

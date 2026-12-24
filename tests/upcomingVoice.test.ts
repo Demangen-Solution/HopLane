@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   freshUpcoming,
   nextVoice,
+  onDeviceClock,
   parseUpcoming,
   initialVoice,
   type Upcoming,
@@ -74,4 +75,14 @@ test("zero count is only announced after a positive count at same stop", () => {
     nextVoice(zero.state, ctx(now + 30000, 0), now + 30000).phrase ?? "",
     /koi passenger/,
   );
+});
+test("a wrong phone clock does not mute alerts; an old server answer stays stale", () => {
+  for (const skew of [-40_000, 40_000]) {
+    const raw = { ...ctx(now), checkedAt: new Date(now + skew).toISOString() };
+    assert.equal(freshUpcoming(raw, now), false);
+    assert.equal(freshUpcoming(onDeviceClock(raw, now - 200, now), now), true);
+  }
+  const old = { ...ctx(now), checkedAt: new Date(now - 3600_000).toISOString() };
+  assert.equal(freshUpcoming(onDeviceClock(old, now - 200, now), now), false);
+  assert.equal(onDeviceClock(null, now, now), null);
 });

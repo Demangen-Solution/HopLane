@@ -70,10 +70,11 @@ function StopPicker({
   selected?: string;
   onSelect: (stop: Stop) => void;
   disabled: boolean;
-  suggestion?: string;
+  suggestion?: { text: string } | null;
 }) {
   const [query, setQuery] = useState("");
-  useEffect(()=>{if(suggestion!==undefined)setQuery(suggestion);},[suggestion]);
+  // A new object each time, so repeating the same words applies them again.
+  useEffect(()=>{if(suggestion)setQuery(suggestion.text);},[suggestion]);
   const hits = stops.filter((st) =>
     st.name.toLowerCase().includes(query.toLowerCase().trim()),
   );
@@ -123,7 +124,7 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
     [plans, setPlans] = useState<Plan[]>([]),
     [criteria, setCriteria] = useState<Criteria | null>(null),
     [selected, setSelected] = useState<number | null>(null),
-    [destinationSuggestion,setDestinationSuggestion]=useState(""),
+    [destinationSuggestion,setDestinationSuggestion]=useState<{text:string}|null>(null),
     [tripId, setTripId] = useState<string | null>(null);
   const [cached, setCached] = useState(false);
   const lock = useRef(false);
@@ -274,9 +275,9 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                   }}
                 />
                 <TravelQuestionAudio stage="destination" />
-                {!offlineOnly && <VoiceDestination onUse={(text)=>{edit();setDestination(null);setDestinationSuggestion(text);}} onIntent={(intent)=>{
+                {!offlineOnly && <VoiceDestination onUse={(text)=>{edit();setDestination(null);setDestinationSuggestion({text});}} onIntent={(intent)=>{
                   edit();setDestination(null);
-                  if(intent.destinationText)setDestinationSuggestion(intent.destinationText);
+                  if(intent.destinationText)setDestinationSuggestion({text:intent.destinationText});
                   if(intent.budgetPkr!==null)setBudget(String(intent.budgetPkr));
                   if(intent.maxMinutes!==null)setMinutes(String(intent.maxMinutes));
                   if(intent.preference!==null)setPreference(intent.preference);

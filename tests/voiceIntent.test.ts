@@ -4,7 +4,7 @@ import {
   validateIntent,
   validateTranscript,
 } from "../supabase/functions/_shared/voiceIntent.ts";
-import { createHandler } from "../supabase/functions/voice-intent/handler.ts";
+import { createHandler } from "./support/voice.ts";
 const transcript = "مجھے لانڈھی بریانی کے پاس جانا ہے، 150 روپے، 30 منٹ، جلدی";
 const suggestion = {
   destinationText: "لانڈھی بریانی کے پاس",

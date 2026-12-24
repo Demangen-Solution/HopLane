@@ -8,6 +8,7 @@ function manifest(value: string | null): Manifest | null {
   if (value === null) return null;
   const parsed = JSON.parse(value);
   if (
+    !parsed ||
     parsed.version !== 1 ||
     !/^[a-z0-9]+$/.test(parsed.generation) ||
     !Number.isInteger(parsed.count) ||
@@ -27,21 +28,38 @@ export function chunkedSecureStorage(storage: KeyValue): SessionStorage {
       ),
     );
   };
+  // A damaged record can never be read again. Drop it so the person can sign in,
+  // but let a storage error through: a locked device is not a damaged session.
+  const readManifest = async (key: string) => {
+    const raw = await storage.getItem(key);
+    try {
+      return manifest(raw);
+    } catch {
+      await storage.removeItem(key);
+      return null;
+    }
+  };
   return {
     async getItem(key) {
-      const old = manifest(await storage.getItem(key));
+      const old = await readManifest(key);
       if (!old) return null;
       const parts = await Promise.all(
         Array.from({ length: old.count }, (_, i) =>
           storage.getItem(keyFor(key, old.generation, i)),
         ),
       );
-      if (parts.some((part) => part === null))
-        throw Error("Incomplete secure session");
-      return decodeURIComponent(parts.join(""));
+      try {
+        if (parts.some((part) => part === null))
+          throw Error("Incomplete secure session");
+        return decodeURIComponent(parts.join(""));
+      } catch {
+        await storage.removeItem(key);
+        await removeChunks(key, old);
+        return null;
+      }
     },
     async setItem(key, value) {
-      const old = manifest(await storage.getItem(key));
+      const old = await readManifest(key);
       // Base64-heavy JWTs normally ASCII. Keep chunks small for native APIs.
       const encoded = encodeURIComponent(value);
       const parts = encoded.match(/.{1,1000}/g) ?? [""];
@@ -60,7 +78,7 @@ export function chunkedSecureStorage(storage: KeyValue): SessionStorage {
       await removeChunks(key, old).catch(() => {});
     },
     async removeItem(key) {
-      const old = manifest(await storage.getItem(key));
+      const old = await readManifest(key);
       await storage.removeItem(key);
       await removeChunks(key, old);
     },

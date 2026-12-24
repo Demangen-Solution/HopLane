@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler } from "../supabase/functions/voice-intent/handler.ts";
-import { createAudioHandler } from "../supabase/functions/voice-transcribe/handler.ts";
+import { createHandler } from "./support/voice.ts";
+import { createAudioHandler } from "./support/voice.ts";
 import { remuxAacToM4a } from "../supabase/functions/_shared/voiceM4a.ts";
 const config={provider:"openai",supabaseUrl:"https://project.test",supabaseKey:"public",openaiKey:"mock-secret",openaiModel:"mock-configured-model",allowedOrigins:[]};
 const suggestion={destinationText:"Landhi",budgetPkr:null,budgetEvidence:null,maxMinutes:null,timeEvidence:null,preference:null,preferenceEvidence:null};

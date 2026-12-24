@@ -243,7 +243,8 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
       {
         accuracy: Location.Accuracy.High,
         timeInterval: 3000,
-        distanceInterval: 1,
+        // Zero keeps fixes coming while the passenger stands at a stop.
+        distanceInterval: 0,
       },
       (location) => {
         if (cancelled) return;

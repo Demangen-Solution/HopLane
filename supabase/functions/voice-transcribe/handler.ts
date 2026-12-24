@@ -1,9 +1,10 @@
 import { base64Audio, MAX_AUDIO_BYTES, parseAudioTranscript, validateAudio } from "../_shared/voiceAudio.ts";
 import { providerConfigured, type AiProviderConfig } from "../_shared/aiProvider.ts";
+import { voiceQuota } from "../_shared/voiceQuota.ts";
 import { remuxAacToM4a } from "../_shared/voiceM4a.ts";
 type Config = AiProviderConfig & { supabaseUrl: string; supabaseKey: string };
 export function createAudioHandler(config: Config, transport = fetch, now = Date.now) {
-  // Native-only endpoint; no browser CORS. Distributed quotas still required.
+  // Native-only endpoint; no browser CORS. The shared allowance lives in the database.
   const slots = new Map<string, { count: number; expiry: number }>();
   return async (req: Request): Promise<Response> => {
     const reply = (status: number, body: object) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }});
@@ -48,6 +49,9 @@ export function createAudioHandler(config: Config, transport = fetch, now = Date
       const clip = audio.subarray(0, length);
       try { validateAudio(clip); }
       catch { return reply(400, {error:"Invalid or too-long recording."}); }
+      const quota = await voiceQuota(config, token, "audio", transport);
+      if (quota === "limited") return reply(429, { error: "Please try again later." });
+      if (quota !== "ok") return reply(503, { error: "Audio transcription unavailable." });
       try {
         if (config.provider === "openrouter") {
           let m4a: Uint8Array;

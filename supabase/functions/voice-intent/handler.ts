@@ -5,6 +5,7 @@ import {
   validateTranscript,
 } from "../_shared/voiceIntent.ts";
 
+import { voiceQuota } from "../_shared/voiceQuota.ts";
 import { providerConfigured, type AiProviderConfig } from "../_shared/aiProvider.ts";
 
 export type Config = AiProviderConfig & {
@@ -22,8 +23,7 @@ export function createHandler(
   transport: Transport = fetch,
   now = Date.now,
 ) {
-  // Best-effort per-isolate guard only. A shared rate limiter and provider quota
-  // are required before production exposure.
+  // Cheap per-isolate guard in front of the shared database allowance.
   const requests = new Map<string, { count: number; expires: number }>();
   function allowed(userId: string): boolean {
     const current = now();
@@ -128,6 +128,13 @@ export function createHandler(
         return reply(401, { error: "Sign-in required." });
       if (!allowed(user.id))
         return reply(429, { error: "Please try again later." });
+      const quota = await voiceQuota(config, token, "intent", transport);
+      if (quota === "limited")
+        return reply(429, { error: "Please try again later." });
+      if (quota !== "ok")
+        return reply(503, {
+          error: "Voice extraction unavailable. Enter destination manually.",
+        });
       // Only the transcript is sent to the configured AI provider.
       // Never forward user token, account information or location metadata.
       if (config.provider === "openrouter") {

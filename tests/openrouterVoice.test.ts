@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler } from "../supabase/functions/voice-intent/handler.ts";
-import { createAudioHandler } from "../supabase/functions/voice-transcribe/handler.ts";
+import { createHandler } from "./support/voice.ts";
+import { createAudioHandler } from "./support/voice.ts";
 const config={provider:"openrouter",supabaseUrl:"https://project.test",supabaseKey:"public",openrouterKey:"mock-secret",openrouterModel:"example/test-model",allowedOrigins:[]};
 const intent={destinationText:"Landhi",budgetPkr:null,budgetEvidence:null,maxMinutes:null,timeEvidence:null,preference:null,preferenceEvidence:null};
 const post=()=>new Request("https://project.test",{method:"POST",headers:{Authorization:"Bearer user-jwt","Content-Type":"application/json"},body:JSON.stringify({transcript:"Landhi jaana hai"})});

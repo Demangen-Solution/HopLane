@@ -10,10 +10,13 @@ export class RpcError extends Error {
   readonly status: number;
   /** The server refused this one GPS sample; the shift itself is still valid. */
   readonly invalidPosition: boolean;
-  constructor(status: number, invalidPosition = false) {
+  /** This driver or this bus already has an open shift. */
+  readonly alreadyOnShift: boolean;
+  constructor(status: number, invalidPosition = false, alreadyOnShift = false) {
     super(`Tracking API request failed (${status})`);
     this.status = status;
     this.invalidPosition = invalidPosition;
+    this.alreadyOnShift = alreadyOnShift;
   }
 }
 /** Only a lost authorization or shift ends tracking, not one rejected sample. */
@@ -68,11 +71,12 @@ async function request<T>(
       body: body ? JSON.stringify(body) : undefined,
     });
     if (!response.ok) {
-      // Match the one known message only; never surface server text.
+      // Match known messages only; never surface server text.
       const detail = await response.text().catch(() => "");
       throw new RpcError(
         response.status,
         response.status === 400 && detail.includes("invalid or stale position"),
+        response.status === 400 && detail.includes("already on shift"),
       );
     }
     const content = await response.text();

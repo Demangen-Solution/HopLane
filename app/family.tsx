@@ -24,12 +24,17 @@ export default function FamilyViewer() {
     [notice, setNotice] = useState("Checking private trip link…"),
     [now, setNow] = useState(Date.now());
   const request = useRef<AbortController | null>(null);
+  const cancelRequest = () => {
+    request.current?.abort();
+    // Free the slot now, so the next link does not wait for a later poll.
+    request.current = null;
+  };
   useEffect(() => {
     setReady(true);
     if (Platform.OS !== "web") return;
     setToken(consumeFamilyLink());
     return subscribeFamilyLinks((next) => {
-      request.current?.abort();
+      cancelRequest();
       setSnapshot(null);
       setChecked(null);
       setNotice("Checking private trip link…");
@@ -41,7 +46,7 @@ export default function FamilyViewer() {
       setFocused(true);
       return () => {
         setFocused(false);
-        request.current?.abort();
+        cancelRequest();
         setSnapshot(null);
       };
     }, []),
@@ -50,7 +55,7 @@ export default function FamilyViewer() {
     const sub = AppState.addEventListener("change", (s) => {
       setForeground(s === "active");
       if (s !== "active") {
-        request.current?.abort();
+        cancelRequest();
         setSnapshot(null);
       }
     });

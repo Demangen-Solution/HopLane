@@ -19,3 +19,5 @@ The operator must independently verify real source permissions, observed stop lo
 ## Verification
 
 `node supabase/tests/admin.check.mjs` uses the local PGlite/PostGIS and auth shim dependencies from the core migration tests. It does not call Supabase or real providers. Integration against a disposable actual Supabase environment, auth session routing, and browser/device interaction remain required.
+
+Overnight service: enter a closing time earlier than the opening time (for example 18:00 to 01:00). The days are the days on which service starts, so Friday 18:00 to 01:00 ends early on Saturday.

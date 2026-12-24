@@ -77,17 +77,17 @@ async function run(width) {
   await button("‹ Passenger journey").click();
   await see("No selected journey");
 
-  for (const route of ["/", "/trip", "/driver", "/shared-transport", "/passenger-planner", "/active-trip", "/verified-driver", "/admin", "/account", "/family"]) {
+  for (const route of ["/", "/trip", "/driver", "/shared-transport", "/passenger-planner", "/active-trip", "/verified-driver", "/admin", "/account", "/family", "/missing"]) {
     await page.goto(base + route);
     await page.waitForFunction(() => document.body.innerText.trim().length > 10);
     assert(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), `${route} overflows at ${width}px`);
   }
-  // Expo Router's built-in not-found page; its heading is not laid out by HopLane.
-  await page.goto(base + "/missing");
-  await see("Unmatched Route");
+  await see("Page not found");
+  await page.getByText("‹ HopLane home").filter({ visible: true }).click();
+  await see("Where are you going?");
   assert.deepEqual(errors, []);
   await context.close();
-  console.log(`PASS demo screens at ${width}px: invalid input, empty states, cancel, offline toggle, no overflow on 10 screens, unknown address, no page errors`);
+  console.log(`PASS demo screens at ${width}px: invalid input, empty states, cancel, offline toggle, no overflow on 11 addresses, not-found page, no page errors`);
 }
 try {
   await Promise.all([360, 1440].map(run));

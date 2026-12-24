@@ -5,6 +5,7 @@ import * as Speech from "expo-speech";
 import {
   freshUpcoming,
   nextVoice,
+  onDeviceClock,
   parseUpcoming,
   type Upcoming,
   type VoiceState,
@@ -26,7 +27,15 @@ import {
   endsShift,
   type TrackingAuth,
 } from "./rpc";
+import { withRenewedAuth } from "./renewAuth";
+import { supabase } from "../auth/client";
 
+const sessionSource = supabase
+  ? {
+      getSession: () => supabase!.auth.getSession(),
+      refreshSession: () => supabase!.auth.refreshSession(),
+    }
+  : null;
 const TASK = "hoplane-driver-tracking-v1";
 const STORAGE = "hoplane-driver-shift-v1";
 type Stored = {
@@ -101,6 +110,7 @@ async function updateUpcoming(s: Stored): Promise<Stored> {
   // turns a successful position upload into a GPS failure.
   let upcoming: Upcoming | null = null;
   try {
+    const requestedAt = Date.now();
     upcoming = parseUpcoming(
       await trackingRpc(
         s.auth,
@@ -110,6 +120,7 @@ async function updateUpcoming(s: Stored): Promise<Stored> {
       ),
       s.shift.id,
     );
+    upcoming = onDeviceClock(upcoming, requestedAt, Date.now());
   } catch {}
   if (!freshUpcoming(upcoming, Date.now())) upcoming = null;
   const decision = nextVoice(s.voice, upcoming, Date.now());
@@ -197,9 +208,15 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
       // Only one recent observation, never a backlog of stale driver locations.
       await save({ ...s, queued });
       try {
-        const published = await publishPosition(s.auth, s.shift.id, queued);
+        const { auth, result: published } = await withRenewedAuth(
+          s.auth,
+          s.ownerId,
+          sessionSource,
+          (current) => publishPosition(current, s.shift.id, queued),
+        );
         const next = {
           ...s,
+          auth,
           queued: null,
           lastSentAt: queued.observedAt,
           error: null,
@@ -304,7 +321,8 @@ export function startDriverTracking(input: StartTracking): Promise<Shift> {
       await save(session);
       await Location.startLocationUpdatesAsync(TASK, {
         accuracy: Location.Accuracy.High,
-        distanceInterval: 10,
+        // Zero keeps fixes coming while the bus stands at a stop.
+        distanceInterval: 0,
         timeInterval: 10_000,
         deferredUpdatesInterval: 10_000,
         pausesUpdatesAutomatically: false,
@@ -373,7 +391,8 @@ export function setParkedStop(stopId: string | null): Promise<void> {
       s.upcoming?.mode !== "parked"
     )
       throw Error("Manual selection is available only with fresh parked GPS.");
-    const upcoming = parseUpcoming(
+    const requestedAt = Date.now();
+    const received = parseUpcoming(
       await trackingRpc(
         s.auth,
         "get_driver_upcoming_stop",
@@ -382,6 +401,7 @@ export function setParkedStop(stopId: string | null): Promise<void> {
       ),
       s.shift.id,
     );
+    const upcoming = onDeviceClock(received, requestedAt, Date.now());
     if (
       !freshUpcoming(upcoming, Date.now()) ||
       upcoming?.mode !== "parked" ||

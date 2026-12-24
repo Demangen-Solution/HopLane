@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { validateAudio, MAX_AUDIO_BYTES } from "../supabase/functions/_shared/voiceAudio.ts";
-import { createAudioHandler } from "../supabase/functions/voice-transcribe/handler.ts";
+import { createAudioHandler } from "./support/voice.ts";
 import { createNativeAudioSession, requestAudioTranscript } from "../src/voice/nativeAudio.ts";
 // Synthetic ADTS framing only, not playable speech. Header: AAC LC, 16 kHz mono.
 const frame = Uint8Array.from([255,241,96,64,1,31,252,90]);

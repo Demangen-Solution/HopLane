@@ -2,7 +2,7 @@
 
 Browser/native planner always offers editable text and explicit exact destination confirmation. On supported browsers, the optional speech service transcribes only after the passenger starts speaking; this path does not record audio in HopLane. Native Android can record a short clip with explicit microphone permission and send only after confirmation, separately from the text intent request.
 
-Server functions authenticate with Supabase Auth, apply bounded input and per-isolate rate limits, and forward only the necessary transcript or audio. The configured AI provider returns suggestions, never routes, geocodes, booking actions or live transport claims. The strict extraction validator rejects unexpected fields, invented quote snippets and invalid ranges, but numeric interpretation still requires passenger review.
+Server functions authenticate with Supabase Auth, apply bounded input, a per-isolate rate limit and a shared database allowance (migration 020: per person 5 text or 3 audio calls a minute, 60 or 40 a day, and 1,000 of each kind a day for everyone), and forward only the necessary transcript or audio. The configured AI provider returns suggestions, never routes, geocodes, booking actions or live transport claims. The strict extraction validator rejects unexpected fields, invented quote snippets and invalid ranges, but numeric interpretation still requires passenger review.
 
 ## Server-side secrets
 
@@ -15,7 +15,7 @@ Set these in your own Supabase project Edge Function secrets (not Expo public va
 
 OpenAI text uses `POST /v1/responses`, strict JSON schema, `store:false`, and requires a completed non-refusal response. OpenAI audio uses `POST /v1/audio/transcriptions` multipart with M4A file, after in-memory lossless container remux of the allowed mono AAC-LC ADTS recording. Unsupported audio returns manual text fallback instead of sending mislabeled content.
 
-No API key or actual live provider call was used in testing. Configure a distributed quota and provider spend limit before production. Data retention depends on provider/account policy; `store:false` is not a guarantee of zero retention. Review disclosures, CORS, live auth, live output, exact destination resolution and physical microphone behavior before deployment.
+No API key or actual live provider call was used in testing. Apply migration 020 before deploying these functions; without it they refuse every request. Set a provider spend limit before production. Data retention depends on provider/account policy; `store:false` is not a guarantee of zero retention. Review disclosures, CORS, live auth, live output, exact destination resolution and physical microphone behavior before deployment.
 
 Official references:
 - https://developers.openai.com/api/docs/guides/structured-outputs
