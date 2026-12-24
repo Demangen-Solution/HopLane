@@ -49,6 +49,22 @@ export function createAudioHandler(config: Config, transport = fetch, now = Date
       try { validateAudio(clip); }
       catch { return reply(400, {error:"Invalid or too-long recording."}); }
       try {
+        if (config.provider === "openrouter") {
+          let m4a: Uint8Array;
+          try { m4a=remuxAacToM4a(clip); }
+          catch { return reply(415,{error:"Recording format unsupported. Enter the destination manually."}); }
+          try {
+            const result=await transport("https://openrouter.ai/api/v1/audio/transcriptions",{
+              method:"POST",headers:{"Content-Type":"application/json", Authorization:"Bearer "+config.openrouterKey},
+              body:JSON.stringify({model:config.openrouterModel,input_audio:{data:base64Audio(m4a),format:"m4a"},provider:{data_collection:"deny"}}),
+              redirect:"error",signal:AbortSignal.timeout(15000)
+            });
+            if (!result.ok) throw new Error("Provider unavailable.");
+            const data=await result.json();
+            const transcript=parseAudioTranscript({transcript:data?.text});
+            return reply(200,{transcript,requiresConfirmation:true});
+          } finally {m4a.fill(0);}
+        }
         if (config.provider === "openai") {
           // OpenAI documents M4A, not raw AAC ADTS. Remux losslessly into a
           // real M4A only for the supported mono AAC-LC frame profile.

@@ -12,6 +12,8 @@ Deno.serve(
     provider: get("AI_PROVIDER") || "openai",
     openaiKey: get("OPENAI_API_KEY"),
     openaiModel: get("OPENAI_INTENT_MODEL"),
+    openrouterKey: get("OPENROUTER_API_KEY"),
+    openrouterModel: get("OPENROUTER_INTENT_MODEL"),
     geminiKey: get("GEMINI_API_KEY"),
     geminiModel: get("GEMINI_MODEL"),
     allowedOrigins: get("VOICE_ALLOWED_ORIGINS")

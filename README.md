@@ -18,7 +18,7 @@ The Expo app shares web and native React Native code. Android development builds
 ## Architecture
 - Expo, React Native, TypeScript, Expo Router, MapLibre, native GPS
 - Supabase Auth, PostgreSQL/PostGIS, role-based RLS, atomic RPCs, scoped Realtime signals
-- Server-only Gemini voice services, editable text fallback
+- Server-only OpenAI, OpenRouter or Gemini voice services, editable text fallback
 - Offline public static data snapshots with source expiry; no false live GPS when disconnected
 
 [Demo and handoff](docs/DEMO_AND_HANDOFF.md) · [Blueprint](docs/PLAN.md) · [Admin operations](docs/ADMIN_OPERATIONS.md) · [Shared transport](docs/SHARED_TRANSPORT.md) · [Driver tracking](docs/DRIVER_TRACKING.md)
