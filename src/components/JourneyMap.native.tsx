@@ -1,5 +1,6 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "../ui/text";
 import {
   Map,
   Camera,
@@ -42,7 +43,7 @@ export default function JourneyMap({ from, to, progress, online }: MapProps) {
             type="circle"
             paint={{
               "circle-radius": 11,
-              "circle-color": "#C8F56B",
+              "circle-color": "#FFC629",
               "circle-stroke-width": 3,
               "circle-stroke-color": "#15332D",
             }}

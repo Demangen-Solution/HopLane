@@ -1,5 +1,6 @@
 import React from "react";
-import { Text, View, StyleSheet, Pressable } from "react-native";
+import { View, StyleSheet, Pressable } from "react-native";
+import { Text } from "../ui/text";
 import type { MarkerPoint } from "./positionMap";
 export default function MapLegend({
   markers,
@@ -45,7 +46,7 @@ const s = StyleSheet.create({
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   item: { flexDirection: "row", alignItems: "center", gap: 5 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  caption: { fontSize: 12, lineHeight: 18, color: "#587068" },
+  caption: { fontSize: 12, lineHeight: 18, color: "#4A635B" },
   button: {
     alignSelf: "flex-start",
     padding: 5,

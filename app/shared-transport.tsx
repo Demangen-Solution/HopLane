@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../src/ui/text";
+import Page from "../src/ui/Page";
+import { ui } from "../src/ui/styles";
+import { color } from "../src/ui/theme";
 import { useRouter } from "expo-router";
 import { supabase } from "../src/auth/client";
 import { parseVerifiedJourneys } from "../src/sharedTransport/verified";
@@ -55,78 +59,74 @@ export default function SharedTransport() {
     finally { setBusy(false); }
   }
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.wrap}>
-      <Pressable accessibilityRole="button" onPress={() => router.replace("/")} style={s.back}><Text style={s.buttonLabel}>‹ Home</Text></Pressable>
-      <Text accessibilityRole="header" style={s.heading}>Shared transport</Text>
+    <Page header={<>
+      <Pressable accessibilityRole="button" onPress={() => router.replace("/plan")} style={s.back}><Text style={s.backLabel}>‹ Home</Text></Pressable>
+      <Text accessibilityRole="header" style={ui.heading}>Shared transport</Text>
       <Text style={s.subtitle}>Chingchi & shared auto-rickshaw</Text>
-      <View style={s.row}>
+    </>}>
+      <View style={ui.row}>
 {([false,true] as const).map(demo=><Pressable key={String(demo)} disabled={busy} accessibilityRole="button" accessibilityState={{selected:isDemo===demo}} onPress={()=>{setIsDemo(demo);resetResults();}} style={[s.chip,isDemo===demo&&s.chipActive]}><Text style={isDemo===demo?s.chipActiveLabel:s.buttonLabel}>{demo?"Synthetic demo":"Verified routes"}</Text></Pressable>)}
 </View>
 {isDemo&&<View style={s.warning}>
         <Text style={s.warningText}>DEMO ONLY · Unverified sample journey</Text>
-        <Text style={s.body}>Stops, fares, travel times and vehicle services are fictional estimates. Do not use this demo for real travel.</Text>
+        <Text style={ui.note}>Stops, fares, travel times and vehicle services are fictional estimates. Do not use this demo for real travel.</Text>
       </View>}
-      <Text style={s.body}>Plan your journey with stops, walking and transfers. There is no booking, Smart Stop request, driver contact, or vehicle tracking for these modes.</Text>
-      <View style={s.card}>
-        <Text style={s.label}>Origin</Text>
-        <TextInput accessibilityLabel="Shared transport origin" value={origin} editable={!busy} placeholder="Enter starting landmark" onChangeText={t=>{setOrigin(t);resetResults();}} style={s.input}/>
-        <Text style={s.label}>Destination</Text>
-        <TextInput accessibilityLabel="Shared transport destination" value={destination} editable={!busy} placeholder="Enter exact destination" onChangeText={t=>{setDestination(t);resetResults();}} style={s.input}/>
-        {isDemo&&<Pressable disabled={busy} accessibilityRole="button" onPress={()=>{setOrigin("Lyari Machi Market");setDestination("Lasbela");resetResults();}}><Text style={s.link}>Try sample: Lyari Machi Market → Lasbela</Text></Pressable>}
-        <View style={s.row}>
+      <Text style={ui.note}>Plan your journey with stops, walking and transfers. There is no booking, Smart Stop request, driver contact, or vehicle tracking for these modes.</Text>
+      <View style={ui.panel}>
+        <Text style={ui.title}>Origin</Text>
+        <TextInput accessibilityLabel="Shared transport origin" value={origin} editable={!busy} placeholder="Enter starting landmark" onChangeText={t=>{setOrigin(t);resetResults();}} style={ui.input}/>
+        <Text style={ui.title}>Destination</Text>
+        <TextInput accessibilityLabel="Shared transport destination" value={destination} editable={!busy} placeholder="Enter exact destination" onChangeText={t=>{setDestination(t);resetResults();}} style={ui.input}/>
+        {isDemo&&<Pressable disabled={busy} accessibilityRole="button" onPress={()=>{setOrigin("Lyari Machi Market");setDestination("Lasbela");resetResults();}}><Text style={ui.link}>Try sample: Lyari Machi Market → Lasbela</Text></Pressable>}
+        <View style={ui.row}>
           {(["all","chingchi","shared-rickshaw"] as const).map(item=>
             <Pressable key={item} disabled={busy} accessibilityRole="button" accessibilityState={{selected:mode===item}} onPress={()=>{setMode(item);resetResults();}} style={[s.chip,mode===item&&s.chipActive]}>
               <Text style={mode===item?s.chipActiveLabel:s.buttonLabel}>{item==="all"?"Any shared mode":sharedModeName(item)}</Text>
             </Pressable>
           )}
         </View>
-        <Pressable accessibilityRole="button" disabled={busy||!origin.trim()||!destination.trim()} style={[s.primary,(!origin.trim()||!destination.trim())&&s.disabled]} onPress={()=>void findRoutes()}>
-          <Text style={s.primaryLabel}>{busy?"Searching…":isDemo?"Confirm places & find sample routes":"Confirm places & find verified routes"}</Text>
+        <Pressable accessibilityRole="button" disabled={busy||!origin.trim()||!destination.trim()} style={[ui.button,(!origin.trim()||!destination.trim())&&ui.disabled]} onPress={()=>void findRoutes()}>
+          <Text style={ui.buttonText}>{busy?"Searching…":isDemo?"Confirm places & find sample routes":"Confirm places & find verified routes"}</Text>
         </Pressable>
       </View>
-      {notice!==""&&<Text style={s.body}>{notice}</Text>}
-      {results?.length===0&&<View style={s.card}><Text style={s.label}>{isDemo?"No sample route found":"No current verified route found"}</Text><Text style={s.body}>No verified route is available. We will not invent directions to another destination.</Text></View>}
+      {notice!==""&&<Text style={ui.note}>{notice}</Text>}
+      {results?.length===0&&<View style={ui.panel}><Text style={ui.title}>{isDemo?"No sample route found":"No current verified route found"}</Text><Text style={ui.note}>No verified route is available. We will not invent directions to another destination.</Text></View>}
       {!active&&results?.map(result=>{
         const total=sharedTotals(result);
-        return <View key={result.id} style={s.card}>
-          <Text style={s.label}>{result.legs.filter(x=>x.kind==="ride").map(x=>x.kind==="ride"?sharedModeName(x.mode):"").join(" → ")}</Text>
-          <Text style={s.body}>{result.source==="synthetic-demo"?"Example via Ranchore Line":"Verified static guidance • not live"}</Text>
-{result.sourceUrl&&<Text selectable style={s.body}>Source: {result.sourceUrl} · reviewed {result.verifiedAt?.slice(0,10)} · expires {result.expiresAt?.slice(0,10)}</Text>}
-          <Text style={s.total}>PKR {total.farePkr} · {total.minutes} min</Text>
-          <Text style={s.body}>{total.transfers} transfer · {total.walkMetres} m walking · {isDemo?"simulated fare/time":"estimated fare/time; confirm locally"}</Text>
+        return <View key={result.id} style={ui.panel}>
+          <Text style={ui.title}>{result.legs.filter(x=>x.kind==="ride").map(x=>x.kind==="ride"?sharedModeName(x.mode):"").join(" → ")}</Text>
+          <Text style={ui.note}>{result.source==="synthetic-demo"?"Example via Ranchore Line":"Verified static guidance • not live"}</Text>
+{result.sourceUrl&&<Text selectable style={ui.note}>Source: {result.sourceUrl} · reviewed {result.verifiedAt?.slice(0,10)} · expires {result.expiresAt?.slice(0,10)}</Text>}
+          <Text style={ui.figure}>PKR {total.farePkr} · {total.minutes} min</Text>
+          <Text style={ui.note}>{total.transfers} transfer · {total.walkMetres} m walking · {isDemo?"simulated fare/time":"estimated fare/time; confirm locally"}</Text>
           {result.legs.map((leg,i)=><View key={i} style={s.leg}>
-            <Text style={s.label}>{leg.kind==="walk"?"Walk":sharedModeName(leg.mode)} · {leg.minutes} min</Text>
-            <Text style={s.body}>{leg.from} → {leg.to}</Text>
-            <Text style={s.body}>{leg.kind==="walk"?leg.metres+" m estimated": (isDemo?"Sample PKR ":"Estimated PKR ")+leg.farePkr+" · "+leg.stops.join(", ")}</Text>
-{leg.kind==="ride"&&leg.sourceUrl&&<Text selectable style={s.body}>Ride source: {leg.sourceUrl}</Text>}
+            <Text style={ui.title}>{leg.kind==="walk"?"Walk":sharedModeName(leg.mode)} · {leg.minutes} min</Text>
+            <Text style={ui.note}>{leg.from} → {leg.to}</Text>
+            <Text style={ui.note}>{leg.kind==="walk"?leg.metres+" m estimated": (isDemo?"Sample PKR ":"Estimated PKR ")+leg.farePkr+" · "+leg.stops.join(", ")}</Text>
+{leg.kind==="ride"&&leg.sourceUrl&&<Text selectable style={ui.note}>Ride source: {leg.sourceUrl}</Text>}
           </View>)}
-          <Pressable accessibilityRole="button" style={s.primary} onPress={()=>{if(!isDemo&&(!result.expiresAt||Date.parse(result.expiresAt)<=Date.now())) {resetResults();setNotice("This route expired. Search again.");return;} setActive(result);setStep(0);}}><Text style={s.primaryLabel}>{isDemo?"Start sample journey":"Start guidance"}</Text></Pressable>
+          <Pressable accessibilityRole="button" style={ui.button} onPress={()=>{if(!isDemo&&(!result.expiresAt||Date.parse(result.expiresAt)<=Date.now())) {resetResults();setNotice("This route expired. Search again.");return;} setActive(result);setStep(0);}}><Text style={ui.buttonText}>{isDemo?"Start sample journey":"Start guidance"}</Text></Pressable>
         </View>;
       })}
-      {active&&<View style={s.card}>
-        <Text accessibilityRole="header" style={s.label}>{chosen?(isDemo?"Sample journey: step ":"Guidance: step ")+(step+1)+" of "+active.legs.length:isDemo?"Sample journey completed":"Guidance completed"}</Text>
+      {active&&<View style={ui.panel}>
+        <Text accessibilityRole="header" style={ui.title}>{chosen?(isDemo?"Sample journey: step ":"Guidance: step ")+(step+1)+" of "+active.legs.length:isDemo?"Sample journey completed":"Guidance completed"}</Text>
         {chosen ? <>
-          <Text style={s.total}>{chosen.kind==="walk"?"Walk":sharedModeName(chosen.mode)}</Text>
-          <Text style={s.body}>{chosen.from} → {chosen.to}</Text>
-          <Text style={s.body}>{chosen.minutes} min estimated · {chosen.kind==="walk"?chosen.metres+" m estimated":(isDemo?"sample fare PKR ":"estimated fare PKR ")+chosen.farePkr}</Text>
-          <Text style={s.body}>Manual progress only. No GPS, booking, or waiting signal is sent.</Text>
-          <Pressable accessibilityRole="button" style={s.primary} onPress={()=>setStep(current=>nextSharedStep(current,active))}><Text style={s.primaryLabel}>{isDemo?"Mark sample step complete":"Mark step complete"}</Text></Pressable>
-        </>:<Text style={s.body}>All steps marked complete. No travel or rewards have been recorded.</Text>}
+          <Text style={ui.figure}>{chosen.kind==="walk"?"Walk":sharedModeName(chosen.mode)}</Text>
+          <Text style={ui.note}>{chosen.from} → {chosen.to}</Text>
+          <Text style={ui.note}>{chosen.minutes} min estimated · {chosen.kind==="walk"?chosen.metres+" m estimated":(isDemo?"sample fare PKR ":"estimated fare PKR ")+chosen.farePkr}</Text>
+          <Text style={ui.note}>Manual progress only. No GPS, booking, or waiting signal is sent.</Text>
+          <Pressable accessibilityRole="button" style={ui.button} onPress={()=>setStep(current=>nextSharedStep(current,active))}><Text style={ui.buttonText}>{isDemo?"Mark sample step complete":"Mark step complete"}</Text></Pressable>
+        </>:<Text style={ui.note}>All steps marked complete. No travel or rewards have been recorded.</Text>}
         <Pressable accessibilityRole="button" style={s.chip} onPress={()=>{setActive(null);setStep(0);}}><Text style={s.buttonLabel}>{chosen?"Cancel guidance":"Back to routes"}</Text></Pressable>
       </View>}
-    </ScrollView>
+    </Page>
   );
 }
 
 const s=StyleSheet.create({
-  screen:{backgroundColor:"#F3F7F2"},wrap:{padding:20,gap:16,width:"100%",maxWidth:720,alignSelf:"center",paddingBottom:60},
-  heading:{fontSize:30,fontWeight:"800",color:"#15332D"},subtitle:{fontSize:17,fontWeight:"600",color:"#006B51"},
-  back:{alignSelf:"flex-start",padding:8},warning:{padding:14,gap:6,borderRadius:12,backgroundColor:"#FFF1C8"},
-  warningText:{color:"#674600",fontWeight:"800"},body:{fontSize:14,color:"#40574E",lineHeight:21},
-  card:{backgroundColor:"#fff",borderColor:"#DCE7DD",borderWidth:1,borderRadius:14,padding:16,gap:12},
-  label:{fontSize:16,color:"#15332D",fontWeight:"700"},input:{borderWidth:1,borderColor:"#DCE7DD",padding:12,borderRadius:10,color:"#15332D"},
-  link:{color:"#006B51",fontWeight:"700",paddingVertical:8},row:{flexDirection:"row",gap:8,flexWrap:"wrap"},
-  chip:{borderWidth:1,borderColor:"#006B51",borderRadius:10,padding:10,alignItems:"center"},chipActive:{backgroundColor:"#006B51"},
-  chipActiveLabel:{color:"#fff",fontWeight:"700"},buttonLabel:{color:"#006B51",fontWeight:"700"},primary:{backgroundColor:"#006B51",borderRadius:12,padding:14,alignItems:"center"},
-  primaryLabel:{color:"#fff",fontWeight:"700"},disabled:{opacity:.4},total:{color:"#006B51",fontSize:22,fontWeight:"800"},leg:{borderTopWidth:1,borderColor:"#DCE7DD",paddingTop:12,gap:5}
+  back:{alignSelf:"flex-start",paddingVertical:6},backLabel:{fontWeight:"700"},subtitle:{fontSize:17,lineHeight:24},
+  warning:{padding:14,gap:4,borderRadius:10,backgroundColor:color.yellowTint},warningText:{color:"#5A3F00",fontWeight:"700"},
+  chip:{minHeight:44,justifyContent:"center",borderWidth:1.5,borderColor:color.green,borderRadius:10,paddingHorizontal:14,alignItems:"center",backgroundColor:color.white},
+  chipActive:{backgroundColor:color.green},chipActiveLabel:{color:color.white,fontWeight:"700"},buttonLabel:{color:color.green,fontWeight:"700"},
+  leg:{borderLeftWidth:4,borderColor:color.green,paddingLeft:14,gap:2}
 });

@@ -48,7 +48,7 @@ export default function JourneyMap(p: MapProps) {
         el.textContent = "🚌";
         el.setAttribute("aria-label", "Simulated bus marker");
         Object.assign(el.style, {
-          background: "#C8F56B",
+          background: "#FFC629",
           border: "2px solid #15332D",
           borderRadius: "10px",
           padding: "5px",
@@ -100,7 +100,7 @@ export default function JourneyMap(p: MapProps) {
   }, [ready, from.lat, from.lon, to.lat, to.lon, progress, online]);
   return (
     <div
-      style={{ borderRadius: 12, overflow: "hidden", background: "#E7F0E8" }}
+      style={{ borderRadius: 12, overflow: "hidden", background: "#E7F0E8", fontFamily: "HopLaneBody, system-ui, sans-serif" }}
     >
       <div
         ref={ref}
@@ -112,7 +112,7 @@ export default function JourneyMap(p: MapProps) {
           Map renderer unavailable — use the journey step list.
         </div>
       )}
-      <div style={{ padding: 8, fontSize: 12, color: "#15332D" }}>
+      <div style={{ padding: 8, fontSize: 14, color: "#15332D" }}>
         Route-only map · fictional geometry ·{" "}
         {online ? "simulated bus" : "last known marker"} · no live basemap
       </div>

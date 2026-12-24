@@ -1,5 +1,6 @@
 import React from "react";
-import { Text, View, StyleSheet } from "react-native";
+import { View, StyleSheet } from "react-native";
+import { Text } from "../ui/text";
 import { mapMarkers, type PositionMapProps } from "./positionMap";
 export default function PositionSchematic(props: PositionMapProps) {
   const points = mapMarkers(props);
@@ -67,5 +68,5 @@ const s = StyleSheet.create({
   },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   item: { flexDirection: "row", alignItems: "center", gap: 5 },
-  caption: { fontSize: 12, lineHeight: 18, color: "#587068" },
+  caption: { fontSize: 12, lineHeight: 18, color: "#4A635B" },
 });

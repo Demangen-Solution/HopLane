@@ -1,6 +1,10 @@
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../src/ui/text";
+import Page from "../src/ui/Page";
+import { ui } from "../src/ui/styles";
+import { color } from "../src/ui/theme";
 import { useDemoSession } from "../src/demo/session";
 export default function Driver() {
   const router = useRouter();
@@ -30,10 +34,7 @@ export default function Driver() {
     }
   }, [a.currentVehicle?.id, a.waitingCount, m.online, announcement, key]);
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: "#F3F7F2" }}
-      contentContainerStyle={s.wrap}
-    >
+    <Page header={<>
       <Pressable
         accessibilityRole="button"
         onPress={() =>
@@ -42,35 +43,36 @@ export default function Driver() {
       >
         <Text style={s.back}>‹ Passenger journey</Text>
       </Pressable>
-      <Text accessibilityRole="header" style={s.head}>
+      <Text accessibilityRole="header" style={ui.heading}>
         Driver demo
       </Text>
       <Text style={s.note}>
         Local simulation, not an authenticated driver session. Do not use while
         driving.
       </Text>
+    </>}>
       <View style={s.card}>
         <Text style={s.label}>
           {a.currentVehicle?.id ?? "No upcoming bus leg"}
         </Text>
         <Text style={s.count}>{a.waitingCount}</Text>
         <Text style={s.label}>Passengers waiting</Text>
-        <Text style={s.note}>Bus 2 aggregate: {a.waitingCountOther}</Text>
-        <Text style={s.note}>{announcement}</Text>
+        <Text style={s.dim}>Bus 2 aggregate: {a.waitingCountOther}</Text>
+        <Text style={s.dim}>{announcement}</Text>
         <Pressable
           accessibilityRole="button"
           onPress={a.tickBus}
           disabled={!a.currentVehicle}
-          style={[s.button, !a.currentVehicle && { opacity: 0.45 }]}
+          style={[ui.button, !a.currentVehicle && ui.disabled]}
         >
-          <Text style={s.buttonText}>Simulate vehicle moving</Text>
+          <Text style={ui.buttonText}>Simulate vehicle moving</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           onPress={() => a.setOnline(!m.online)}
-          style={s.button}
+          style={[ui.button, s.outline]}
         >
-          <Text style={s.buttonText}>
+          <Text style={ui.buttonText}>
             {m.online ? "Simulate offline" : "Reconnect"}
           </Text>
         </Pressable>
@@ -80,28 +82,15 @@ export default function Driver() {
         voice and locked-screen tracking are pending physical device
         verification.
       </Text>
-    </ScrollView>
+    </Page>
   );
 }
 const s = StyleSheet.create({
-  wrap: {
-    width: "100%",
-    maxWidth: 680,
-    alignSelf: "center",
-    padding: 20,
-    gap: 15,
-  },
-  back: { color: "#006B51", fontWeight: "800" },
-  head: { fontSize: 32, fontWeight: "900", color: "#15332D" },
-  note: { color: "#587068", lineHeight: 20 },
-  card: { padding: 22, borderRadius: 20, backgroundColor: "white", gap: 14 },
-  count: { fontSize: 66, color: "#006B51", fontWeight: "900" },
-  label: { fontSize: 20, fontWeight: "800", color: "#15332D" },
-  button: {
-    backgroundColor: "#006B51",
-    padding: 16,
-    borderRadius: 12,
-    alignItems: "center",
-  },
-  buttonText: { color: "white", fontWeight: "800" },
+  back: { fontWeight: "700", paddingVertical: 6 },
+  note: { fontSize: 15, lineHeight: 22 },
+  card: { padding: 24, borderRadius: 20, backgroundColor: color.ink, gap: 12 },
+  dim: { fontSize: 15, lineHeight: 22, color: "#D5E4DE" },
+  count: { fontSize: 120, lineHeight: 124, color: color.yellow, fontWeight: "800" },
+  label: { fontSize: 20, lineHeight: 28, fontWeight: "800", color: color.white },
+  outline: { backgroundColor: color.ink, borderColor: color.white },
 });

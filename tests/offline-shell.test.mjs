@@ -43,7 +43,7 @@ test('every app page is an allowlisted offline shell entry, not API paths', asyn
   vm.runInContext(template, ctx);
   const shellRoutes = Array.from(vm.runInContext('Array.from(ROUTES)', ctx));
   const pageRoutes = (await readdir(new URL('../app/', import.meta.url)))
-    .filter(name => name.endsWith('.tsx') && !/^[_+]/.test(name))
+    .filter(name => name.endsWith('.tsx') && !name.endsWith('.web.tsx') && !/^[_+]/.test(name))
     .map(name => name === 'index.tsx' ? '/' : '/' + name.slice(0, -4));
   assert.deepEqual(shellRoutes.filter(route => route !== '/index.html').sort(), pageRoutes.sort());
   assert(!shellRoutes.includes('/api'));

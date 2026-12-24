@@ -30,7 +30,7 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('http://127.0.0.1:8789/');
+  await page.goto('http://127.0.0.1:8789/plan');
   await page.getByRole('heading',{name:'HopLane'}).waitFor({timeout:20000});
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null, {timeout:20000});
   const keys = await page.evaluate(async () => (await caches.keys()));

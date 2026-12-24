@@ -1,14 +1,11 @@
 import React, { useState } from "react";
 import { parseOperatingRules } from "./operatingRules";
 import { parseSharedPublish } from "./sharedGuidance";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../ui/text";
+import Page from "../ui/Page";
+import { ui } from "../ui/styles";
+import { color } from "../ui/theme";
 
 /** Pass an authenticated Supabase RPC adapter. Never pass a service-role key. */
 export type AdminRpc = (
@@ -242,8 +239,8 @@ export function AdminOperations({
   const [confirmation, setConfirmation] = useState(false);
   if (role !== "admin" || !rpc)
     return (
-      <View style={s.card}>
-        <Text style={s.heading}>Admin access required</Text>
+      <View style={ui.panel}>
+        <Text style={ui.title}>Admin access required</Text>
         <Text>
           Sign in with a verified administrator account. No operations are
           available in local demo mode.
@@ -278,13 +275,20 @@ export function AdminOperations({
     }
   }
   return (
-    <ScrollView contentContainerStyle={s.page}>
-      <Text style={s.heading}>Transit administration</Text>
-      <Text>
-        Create draft routes, add at least two ordered stops, set an evidenced
-        fare, then publish. Verify vehicle and driver identity before
-        registering and assigning.
-      </Text>
+    <Page
+      header={
+        <>
+          <Text accessibilityRole="header" style={ui.heading}>
+            Transit administration
+          </Text>
+          <Text>
+            Create draft routes, add at least two ordered stops, set an evidenced
+            fare, then publish. Verify vehicle and driver identity before
+            registering and assigning.
+          </Text>
+        </>
+      }
+    >
       <View style={s.actions}>
         {(Object.keys(fields) as Action[]).map((a) => (
           <Pressable
@@ -298,7 +302,7 @@ export function AdminOperations({
               setConfirmation(false);
               setNotice("");
             }}
-            style={[s.button, a === action ? s.selected : null]}
+            style={[s.action, a === action ? s.selected : null]}
           >
             <Text style={a === action ? s.white : s.buttonText}>
               {titles[a]}
@@ -306,8 +310,8 @@ export function AdminOperations({
           </Pressable>
         ))}
       </View>
-      <View style={s.card}>
-        <Text style={s.heading}>{titles[action]}</Text>
+      <View style={ui.panel}>
+        <Text style={ui.title}>{titles[action]}</Text>
         {fields[action].map((f) => (
           <View key={f.key}>
             <Text style={s.label}>{f.label}</Text>
@@ -323,7 +327,7 @@ export function AdminOperations({
                 setConfirmation(false);
                 setNotice("");
               }}
-              style={s.input}
+              style={ui.input}
             />
           </View>
         ))}
@@ -331,9 +335,9 @@ export function AdminOperations({
           accessibilityRole="button"
           disabled={busy}
           onPress={save}
-          style={[s.button, s.selected]}
+          style={ui.button}
         >
-          <Text style={s.white}>
+          <Text style={ui.buttonText}>
             {busy
               ? "Saving…"
               : confirmation
@@ -347,29 +351,23 @@ export function AdminOperations({
           </Text>
         ) : null}
       </View>
-    </ScrollView>
+    </Page>
   );
 }
 const s = StyleSheet.create({
-  page: { padding: 18, gap: 12, backgroundColor: "#f3f8f5" },
-  card: { padding: 16, borderRadius: 12, backgroundColor: "#fff", gap: 10 },
-  heading: { fontSize: 22, fontWeight: "700", color: "#12372b" },
-  label: { fontSize: 13, fontWeight: "600", marginBottom: 4 },
-  input: {
-    borderWidth: 1,
-    borderColor: "#8da99c",
-    borderRadius: 8,
-    padding: 10,
+  label: { fontSize: 14, fontWeight: "700", marginBottom: 4 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  action: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: color.green,
+    backgroundColor: color.white,
   },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
-  button: {
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#287258",
-  },
-  selected: { backgroundColor: "#287258" },
-  buttonText: { color: "#12372b" },
-  white: { color: "#fff", fontWeight: "600" },
-  notice: { padding: 10, backgroundColor: "#eff6f1" },
+  selected: { backgroundColor: color.green },
+  buttonText: { color: color.green, fontWeight: "700" },
+  white: { color: color.white, fontWeight: "700" },
+  notice: { padding: 12, borderRadius: 10, backgroundColor: color.greenTint },
 });
