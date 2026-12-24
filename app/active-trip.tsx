@@ -1,13 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useFocusEffect, useLocalSearchParams } from "expo-router";
-import {
-  AppState,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { AppState, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../src/ui/text";
+import Page from "../src/ui/Page";
+import { ui } from "../src/ui/styles";
+import { color, font } from "../src/ui/theme";
 import * as Location from "expo-location";
 import { useAuth } from "../src/auth/AuthProvider";
 import {
@@ -28,8 +25,6 @@ import PositionOverview from "../src/passenger/PositionOverview";
 import FamilySharePanel from "../src/family/FamilySharePanel";
 import { estimateBusEta, type EtaContext } from "../src/passenger/busEta";
 
-const green = "#006B51",
-  dark = "#15332D";
 function Button({
   label,
   onPress,
@@ -47,26 +42,27 @@ function Button({
       disabled={disabled}
       onPress={onPress}
       style={[
-        s.button,
-        secondary && s.secondary,
-        disabled && { opacity: 0.45 },
+        ui.button,
+        secondary && ui.secondary,
+        disabled && ui.disabled,
       ]}
     >
-      <Text style={[s.buttonText, secondary && { color: green }]}>{label}</Text>
+      <Text style={secondary ? ui.secondaryText : ui.buttonText}>{label}</Text>
     </Pressable>
   );
 }
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.wrap}>
-      <Link href="/" style={s.link}>
+    <Page header={<>
+      <Link href="/plan" style={s.link}>
         ‹ Journey planner
       </Link>
-      <Text accessibilityRole="header" style={s.head}>
+      <Text accessibilityRole="header" style={ui.heading}>
         Your live journey
       </Text>
+    </>}>
       {children}
-    </ScrollView>
+    </Page>
   );
 }
 export default function ActiveTrip() {
@@ -75,12 +71,12 @@ export default function ActiveTrip() {
   if (!configured)
     return (
       <Shell>
-        <Text style={s.title}>Live service not configured</Text>
-        <Text style={s.note}>
+        <Text style={ui.title}>Live service not configured</Text>
+        <Text style={ui.note}>
           No live trip or bus data is available without a connected backend. The
           local simulation remains separate.
         </Text>
-        <Link href="/">Open planner</Link>
+        <Link href="/plan" style={ui.link}>Open planner</Link>
       </Shell>
     );
   if (initializing)
@@ -93,7 +89,7 @@ export default function ActiveTrip() {
     return (
       <Shell>
         <Text>Sign in to view your own trip.</Text>
-        <Link href="/account">Open account</Link>
+        <Link href="/account" style={ui.link}>Open account</Link>
       </Shell>
     );
   if (!validId(tripId))
@@ -324,12 +320,12 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
   const waitTarget = current?.waiting?.vehicleId ?? null;
   return (
     <Shell>
-      <View style={s.card}>
+      <View style={ui.panel}>
         <Text style={s.badge}>
           {connected ? "SERVER CHECKED" : "NO FRESH SERVICE UPDATE"}
         </Text>
         {context && (
-          <Text style={s.note}>
+          <Text style={ui.note}>
             Last checked: {new Date(context.checkedAt).toLocaleTimeString()}{" "}
             {connected ? "" : "· actions paused"}
           </Text>
@@ -341,7 +337,7 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
           disabled={busy || !active}
         />
         {!!notice && (
-          <Text accessibilityLiveRegion="polite" style={s.note}>
+          <Text accessibilityLiveRegion="polite" style={ui.note}>
             {notice}
           </Text>
         )}
@@ -351,10 +347,10 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
       )}
       {context && (
         <>
-          <View style={s.card}>
-            <Text style={s.title}>Journey steps</Text>
+          <View style={ui.panel}>
+            <Text style={ui.title}>Journey steps</Text>
             {context.legs.map((l) => (
-              <Text key={l.id} style={s.note}>
+              <Text key={l.id} style={ui.note}>
                 {l.status === "complete"
                   ? "✓"
                   : l.id === current?.legId
@@ -378,20 +374,20 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
           )}
           {context.status === "active" && current && currentLeg && (
             <>
-              <View style={s.card}>
-                <Text style={s.title}>
+              <View style={ui.panel}>
+                <Text style={ui.title}>
                   {currentLeg.kind === "walk"
                     ? "Walk to your next stop"
                     : current.bus?.routeName + " · " + current.bus?.direction}
                 </Text>
-                <Text style={s.title}>
+                <Text style={ui.title}>
                   {currentLeg.kind === "bus" && currentLeg.status !== "active"
                     ? "Board at"
                     : "Next target"}
                   : {current.target.name}
                 </Text>
                 {current.bus && (
-                  <Text style={s.note}>
+                  <Text style={ui.note}>
                     {current.bus.board} → {current.bus.alight}
                   </Text>
                 )}
@@ -404,7 +400,7 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
                   now={now}
                   serverNow={serverNow}
                 />
-                <Text style={s.note}>
+                <Text style={ui.note}>
                   GPS is used only during this foreground journey for stop and
                   arrival confirmation. It is not shared as a public location.
                 </Text>
@@ -419,7 +415,7 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
                   }
                   secondary
                 />
-                <Text style={s.note}>
+                <Text style={ui.note}>
                   {gpsValid
                     ? Math.round(distance(fix, current.target)) +
                       " m straight-line distance to target · not walking directions"
@@ -429,9 +425,9 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
                 </Text>
               </View>
               {currentLeg.kind === "bus" && (
-                <View style={s.card}>
-                  <Text style={s.title}>Verified buses on this route</Text>
-                  <Text style={s.note}>
+                <View style={ui.panel}>
+                  <Text style={ui.title}>Verified buses on this route</Text>
+                  <Text style={ui.note}>
                     Active assigned vehicles only. Arrival estimates use
                     verified stop timings and fresh directional GPS. They are
                     approximate, not live traffic predictions.
@@ -457,16 +453,13 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
                         }}
                         disabled={busy || !connected}
                         style={[
-                          s.choice,
-                          selected === v.id && {
-                            borderColor: green,
-                            borderWidth: 2,
-                          },
+                          ui.choice,
+                          selected === v.id && ui.chosen,
                         ]}
                         onPress={() => setSelected(v.id)}
                       >
-                        <Text style={s.title}>{v.label}</Text>
-                        <Text style={s.note}>
+                        <Text style={ui.title}>{v.label}</Text>
+                        <Text style={ui.note}>
                           {v.position
                             ? (freshVehicle(v, serverNow) && connected
                                 ? "Fresh GPS"
@@ -481,7 +474,7 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
                             : "No GPS fix received"}
                         </Text>
                         {currentLeg.status === "pending" && (
-                          <Text style={s.note}>
+                          <Text style={ui.note}>
                             {eta
                               ? `Approx. ${eta.minutes} min to this stop · GPS ${new Date(eta.lastUpdatedAt).toLocaleTimeString()}`
                               : "Arrival estimate unavailable · insufficient or uncertain data"}
@@ -492,7 +485,7 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
                   })}
                   {currentLeg.status !== "active" && (
                     <>
-                      <Text style={s.title}>
+                      <Text style={ui.title}>
                         {waiting
                           ? waitTarget
                             ? "Waiting for selected bus"
@@ -500,7 +493,7 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
                           : "Not marked waiting"}
                       </Text>
                       {waiting && (
-                        <Text style={s.note}>
+                        <Text style={ui.note}>
                           Waiting expires at{" "}
                           {new Date(
                             current.waiting!.expiresAt,
@@ -576,15 +569,15 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
                     </>
                   )}
                   {currentLeg.status === "active" && (
-                    <Text style={s.title}>
+                    <Text style={ui.title}>
                       Boarding confirmed. GPS arrival needs two distinct
                       accurate fixes at the drop-off.
                     </Text>
                   )}
                 </View>
               )}
-              <View style={s.card}>
-                <Text style={s.note}>
+              <View style={ui.panel}>
+                <Text style={ui.note}>
                   The server confirms each arrival from two fresh accurate GPS
                   samples. Never auto-completed using simulated data.
                 </Text>
@@ -614,15 +607,15 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
             </>
           )}
           {context.status === "completed" && (
-            <View style={s.card}>
-              <Text style={s.head}>You've arrived ✓</Text>
-              <Text style={s.title}>
+            <View style={ui.panel}>
+              <Text style={ui.heading}>You've arrived ✓</Text>
+              <Text style={ui.title}>
                 {context.reward
                   ? context.reward.points +
                     " reward points awarded once by the server"
                   : "Reward not confirmed. Refresh to check."}
               </Text>
-              <Text style={s.note}>
+              <Text style={ui.note}>
                 Redemption coming soon. Points have no cash value. GPS stopped.
               </Text>
             </View>
@@ -636,34 +629,6 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
   );
 }
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#F3F7F2" },
-  wrap: {
-    maxWidth: 680,
-    width: "100%",
-    alignSelf: "center",
-    padding: 20,
-    gap: 14,
-    paddingBottom: 48,
-  },
-  link: { fontWeight: "800", color: green },
-  head: { fontSize: 30, fontWeight: "900", color: dark },
-  card: { borderRadius: 18, backgroundColor: "white", padding: 18, gap: 12 },
-  title: { fontWeight: "800", fontSize: 17, color: dark },
-  note: { fontSize: 13, lineHeight: 20, color: "#587068" },
-  badge: { fontSize: 12, color: green, fontWeight: "900" },
-  button: {
-    backgroundColor: green,
-    borderRadius: 12,
-    padding: 14,
-    alignItems: "center",
-  },
-  buttonText: { color: "white", fontWeight: "800" },
-  secondary: { backgroundColor: "white", borderWidth: 1, borderColor: green },
-  choice: {
-    padding: 12,
-    borderRadius: 12,
-    borderColor: "#DCE7DD",
-    borderWidth: 1,
-    gap: 5,
-  },
+  link: { color: color.ink, fontFamily: font.bold, fontSize: 15, paddingVertical: 6 },
+  badge: { fontSize: 13, color: color.green, fontWeight: "700" },
 });

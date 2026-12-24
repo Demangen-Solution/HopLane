@@ -1,13 +1,10 @@
 import { stopDriverTracking } from "../src/tracking/driverTracking";
 import React, { useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../src/ui/text";
+import Page from "../src/ui/Page";
+import { ui } from "../src/ui/styles";
+import { color, font } from "../src/ui/theme";
 import { Link } from "expo-router";
 import {
   AuthProvider,
@@ -38,12 +35,12 @@ function Button({
       disabled={disabled}
       onPress={onPress}
       style={[
-        s.button,
-        danger && { backgroundColor: "#A32020" },
-        disabled && { opacity: 0.5 },
+        ui.button,
+        danger && s.dangerButton,
+        disabled && ui.disabled,
       ]}
     >
-      <Text style={s.buttonText}>{label}</Text>
+      <Text style={ui.buttonText}>{label}</Text>
     </Pressable>
   );
 }
@@ -153,27 +150,24 @@ function Account() {
     }
   }
   return (
-    <ScrollView
-      style={s.screen}
-      contentContainerStyle={s.wrap}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Link href="/" replace style={s.back}>
+    <Page header={<>
+      <Link href="/plan" replace style={s.back}>
         ‹ HopLane home
       </Link>
-      <Text accessibilityRole="header" style={s.heading}>
+      <Text accessibilityRole="header" style={ui.heading}>
         Your account
       </Text>
-      <View style={s.card}>
+    </>}>
+      <View style={ui.panel}>
         {!auth.configured ? (
           <>
-            <Text style={s.title}>Demo mode</Text>
-            <Text style={s.note}>
+            <Text style={ui.title}>Demo mode</Text>
+            <Text style={ui.note}>
               Account service is not configured. No real sign-up, driver or
               admin permissions are available. You may explore the separate
               local demo.
             </Text>
-            <Link href="/" replace style={s.back}>
+            <Link href="/plan" replace style={ui.link}>
               Explore demo
             </Link>
           </>
@@ -181,23 +175,23 @@ function Account() {
           <Text>Loading account…</Text>
         ) : auth.session ? (
           <>
-            <Text style={s.title}>{auth.session.user.email}</Text>
+            <Text style={ui.title}>{auth.session.user.email}</Text>
             {auth.profileLoading ? (
               <Text>Verifying your profile…</Text>
             ) : auth.profile ? (
               <>
-                <Text style={s.title}>{auth.profile.display_name}</Text>
-                <Text accessibilityLabel="Verified server role" style={s.note}>
+                <Text style={ui.title}>{auth.profile.display_name}</Text>
+                <Text accessibilityLabel="Verified server role" style={ui.note}>
                   Verified account role: {auth.profile.role}
                 </Text>
                 {canOperateDriver(auth.profile) && (
-                  <Text style={s.note}>
+                  <Text style={ui.note}>
                     Driver role verified. A valid bus assignment is still
                     required by the server.
                   </Text>
                 )}
                 {canOperateAdmin(auth.profile) && (
-                  <Text style={s.note}>
+                  <Text style={ui.note}>
                     Admin role verified. Server-side policies still authorize
                     each action.
                   </Text>
@@ -209,7 +203,7 @@ function Account() {
               </>
             ) : (
               <>
-                <Text style={s.note}>
+                <Text style={ui.note}>
                   {auth.profileError ?? "Profile is not available."}
                 </Text>
                 <Button label="Retry profile" onPress={auth.refreshProfile} />
@@ -218,16 +212,16 @@ function Account() {
             <Button label="Sign out" onPress={signOut} disabled={busy} />
             {deleting ? (
               <View style={s.danger}>
-                <Text accessibilityRole="header" style={s.title}>
+                <Text accessibilityRole="header" style={ui.title}>
                   Delete your account?
                 </Text>
-                <Text style={s.note}>
+                <Text style={ui.note}>
                   This permanently deletes your profile, trips, family links,
                   reward points and driver shifts. An active trip or shift ends
                   now. This cannot be undone.
                 </Text>
                 <TextInput
-                  style={s.input}
+                  style={ui.input}
                   accessibilityLabel="Password to confirm deletion"
                   placeholder="Enter your password"
                   value={password}
@@ -263,7 +257,7 @@ function Account() {
                 }}
                 disabled={busy}
               >
-                <Text style={[s.back, { color: "#A32020" }]}>
+                <Text style={[ui.link, { color: color.danger }]}>
                   Delete account
                 </Text>
               </Pressable>
@@ -271,16 +265,16 @@ function Account() {
           </>
         ) : (
           <>
-            <Text style={s.title}>
+            <Text style={ui.title}>
               {signup ? "Create your account" : "Sign in"}
             </Text>
-            <Text style={s.note}>
+            <Text style={ui.note}>
               Same account for all users. Driver access requires admin
               verification.
             </Text>
             {signup && (
               <TextInput
-                style={s.input}
+                style={ui.input}
                 accessibilityLabel="Display name"
                 placeholder="Display name"
                 autoComplete="name"
@@ -291,7 +285,7 @@ function Account() {
               />
             )}
             <TextInput
-              style={s.input}
+              style={ui.input}
               accessibilityLabel="Email"
               placeholder="Email"
               value={email}
@@ -302,7 +296,7 @@ function Account() {
               editable={!busy}
             />
             <TextInput
-              style={s.input}
+              style={ui.input}
               accessibilityLabel="Password"
               placeholder="Password (at least 8 characters)"
               value={password}
@@ -328,25 +322,25 @@ function Account() {
               }}
               disabled={busy}
             >
-              <Text style={s.back}>
+              <Text style={ui.link}>
                 {signup
                   ? "Already have an account? Sign in"
                   : "New here? Create account"}
               </Text>
             </Pressable>
-            <Text style={s.note}>
+            <Text style={ui.note}>
               To delete your account and its data, sign in and choose Delete
               account.
             </Text>
           </>
         )}
         {!!message && (
-          <Text accessibilityLiveRegion="polite" style={s.note}>
+          <Text accessibilityLiveRegion="polite" style={ui.note}>
             {message}
           </Text>
         )}
       </View>
-    </ScrollView>
+    </Page>
   );
 }
 export default function AccountRoute() {
@@ -360,39 +354,7 @@ export default function AccountRoute() {
   );
 }
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#F3F7F2" },
-  wrap: {
-    width: "100%",
-    maxWidth: 680,
-    alignSelf: "center",
-    padding: 20,
-    gap: 15,
-  },
-  back: { color: "#006B51", fontWeight: "800" },
-  heading: { fontSize: 32, fontWeight: "900", color: "#15332D" },
-  card: { padding: 22, borderRadius: 20, backgroundColor: "white", gap: 14 },
-  title: { fontSize: 20, fontWeight: "800", color: "#15332D" },
-  note: { color: "#587068", lineHeight: 20 },
-  danger: {
-    borderWidth: 1,
-    borderColor: "#A32020",
-    borderRadius: 12,
-    padding: 16,
-    gap: 12,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: "#DCE7DD",
-    padding: 14,
-    borderRadius: 10,
-    color: "#15332D",
-    fontSize: 15,
-  },
-  button: {
-    backgroundColor: "#006B51",
-    padding: 16,
-    borderRadius: 12,
-    alignItems: "center",
-  },
-  buttonText: { color: "white", fontWeight: "800" },
+  back: { color: color.ink, fontFamily: font.bold, fontSize: 15, paddingVertical: 6 },
+  danger: { borderWidth: 1.5, borderColor: color.danger, borderRadius: 10, padding: 16, gap: 12 },
+  dangerButton: { backgroundColor: color.danger, borderColor: color.danger },
 });

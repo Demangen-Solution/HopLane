@@ -1,13 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "expo-router";
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../src/ui/text";
+import Page from "../src/ui/Page";
+import { ui } from "../src/ui/styles";
+import { color, font } from "../src/ui/theme";
 import { useAuth } from "../src/auth/AuthProvider";
 import { supabase } from "../src/auth/client";
 import { parsePublicConfig } from "../src/auth/validation";
@@ -30,7 +27,7 @@ export default function VerifiedDriver() {
     return (
       <View style={s.empty}>
         <Text>Verified driver access required.</Text>
-        <Link href="/account">Open account</Link>
+        <Link href="/account" style={ui.link}>Open account</Link>
       </View>
     );
   return <DriverPanel key={session.user.id} />;
@@ -184,21 +181,26 @@ function DriverPanel() {
     return (
       <View style={s.empty}>
         <Text>Verified driver access required.</Text>
-        <Link href="/account">Open account</Link>
+        <Link href="/account" style={ui.link}>Open account</Link>
       </View>
     );
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.wrap}>
-      <Link href="/" style={s.link}>
-        ‹ Home
-      </Link>
-      <Text accessibilityRole="header" style={s.title}>
-        Verified driver
-      </Text>
-      <Text>
-        You may enable bus tracking only while on your assigned shift. Do not
-        interact with this screen while driving.
-      </Text>
+    <Page
+      header={
+        <>
+          <Link href="/plan" style={s.link}>
+            ‹ Home
+          </Link>
+          <Text accessibilityRole="header" style={ui.heading}>
+            Verified driver
+          </Text>
+          <Text>
+            You may enable bus tracking only while on your assigned shift. Do not
+            interact with this screen while driving.
+          </Text>
+        </>
+      }
+    >
       {buses.map((b) => (
         <Pressable
           key={b.id}
@@ -206,7 +208,7 @@ function DriverPanel() {
           accessibilityState={{ selected: vehicle?.id === b.id }}
           disabled={busy || !!status?.active}
           onPress={() => setVehicle(b)}
-          style={s.card}
+          style={[ui.choice, vehicle?.id === b.id && ui.chosen]}
         >
           <Text>
             {vehicle?.id === b.id ? "✓ " : ""}
@@ -220,7 +222,7 @@ function DriverPanel() {
         accessibilityState={{ checked: consent }}
         disabled={!!status?.active}
         onPress={() => setConsent(!consent)}
-        style={s.card}
+        style={[ui.choice, consent && ui.chosen]}
       >
         <Text>
           {consent ? "✓ " : "□ "}I consent to share assigned bus location during
@@ -231,17 +233,17 @@ function DriverPanel() {
         accessibilityRole="button"
         disabled={!consent || !vehicle || busy || !!status?.active}
         onPress={start}
-        style={s.btn}
+        style={[ui.button, (!consent || !vehicle || busy || !!status?.active) && ui.disabled]}
       >
-        <Text style={s.white}>Start tracking</Text>
+        <Text style={ui.buttonText}>Start tracking</Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"
         disabled={busy}
         onPress={end}
-        style={s.btn}
+        style={[ui.button, ui.secondary]}
       >
-        <Text style={s.white}>Stop tracking</Text>
+        <Text style={ui.secondaryText}>Stop tracking</Text>
       </Pressable>
       <Text>
         Tracking: {status?.active ? "active" : "not active"} ·{" "}
@@ -251,12 +253,12 @@ function DriverPanel() {
       </Text>
       {status?.error && <Text>{status.error}</Text>}
       {status?.active && (
-        <View style={s.card}>
+        <View style={ui.panel}>
           <Text>
             Upcoming stop:{" "}
             {upcoming?.stopName ?? "Uncertain — no stop inferred"}
           </Text>
-          <Text style={s.title}>{upcoming?.count ?? "—"}</Text>
+          <Text style={s.count}>{upcoming?.count ?? "—"}</Text>
           <Text>Passengers waiting (aggregate only)</Text>
           <Text>
             {upcoming?.observedAt
@@ -286,7 +288,7 @@ function DriverPanel() {
                   accessibilityRole="button"
                   disabled={busy}
                   onPress={() => void chooseParkedStop(stop.stop_id)}
-                  style={s.card}
+                  style={ui.choice}
                 >
                   <Text>
                     {upcoming.stopId === stop.stop_id ? "✓ " : ""}
@@ -301,34 +303,18 @@ function DriverPanel() {
                 disabled={busy}
                 onPress={() => void chooseParkedStop(null)}
               >
-                <Text style={s.link}>Clear parked selection</Text>
+                <Text style={ui.link}>Clear parked selection</Text>
               </Pressable>
             </>
           )}
         </View>
       )}
       <Text accessibilityLiveRegion="polite">{message}</Text>
-    </ScrollView>
+    </Page>
   );
 }
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#F3F7F2" },
-  wrap: {
-    padding: 20,
-    gap: 14,
-    maxWidth: 650,
-    width: "100%",
-    alignSelf: "center",
-  },
-  empty: { flex: 1, justifyContent: "center", alignItems: "center", gap: 16 },
-  title: { fontSize: 28, fontWeight: "800", color: "#15332D" },
-  link: { color: "#006B51", fontWeight: "700" },
-  card: { padding: 16, borderRadius: 12, backgroundColor: "#fff", gap: 10 },
-  btn: {
-    padding: 16,
-    backgroundColor: "#006B51",
-    borderRadius: 12,
-    alignItems: "center",
-  },
-  white: { color: "#fff", fontWeight: "800" },
+  empty: { flex: 1, justifyContent: "center", alignItems: "center", gap: 10, backgroundColor: color.sheet },
+  count: { fontSize: 96, lineHeight: 100, fontWeight: "800", color: color.green },
+  link: { color: color.ink, fontFamily: font.bold, fontSize: 15, paddingVertical: 6 },
 });

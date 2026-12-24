@@ -1,12 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../ui/text";
 import { useOptionalAuth } from "../auth/AuthProvider";
 import { parsePublicConfig } from "../auth/validation";
 import { requestVoiceIntent } from "../voice/requestIntent";

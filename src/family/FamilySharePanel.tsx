@@ -1,12 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../ui/text";
+import { ui } from "../ui/styles";
+import { color } from "../ui/theme";
 import { createShare, publishPosition, revokeShares } from "./api";
 import {
   duration,
@@ -171,9 +167,9 @@ export default function FamilySharePanel({
     }
   };
   return (
-    <View style={s.card}>
-      <Text style={s.title}>Private family sharing</Text>
-      <Text style={s.note}>
+    <View style={ui.panel}>
+      <Text style={ui.title}>Private family sharing</Text>
+      <Text style={ui.note}>
         Only create a link if you want someone to follow this trip. Anyone
         holding it can view your chosen information until expiry or revocation.
         Never post publicly.
@@ -193,7 +189,7 @@ export default function FamilySharePanel({
             setPublishing(false);
             position.current?.abort();
           }}
-          style={[s.choice, mode === v && s.selected]}
+          style={[ui.choice, mode === v && ui.chosen]}
         >
           <Text>
             {v === "progress"
@@ -209,10 +205,10 @@ export default function FamilySharePanel({
         editable={eligible && !busy}
         value={minutes}
         onChangeText={setMinutes}
-        style={s.choice}
+        style={ui.input}
       />
       {!origin || !privateLink(origin, "a".repeat(64)) ? (
-        <Text style={s.note}>
+        <Text style={ui.note}>
           Secure family web URL is not configured. Link creation disabled.
         </Text>
       ) : null}
@@ -225,16 +221,16 @@ export default function FamilySharePanel({
           !privateLink(origin, "a".repeat(64))
         }
         style={[
-          s.button,
+          ui.button,
           (busy ||
             !eligible ||
             duration(minutes) === null ||
             !privateLink(origin, "a".repeat(64))) &&
-            s.disabled,
+            ui.disabled,
         ]}
         onPress={start}
       >
-        <Text style={s.text}>
+        <Text style={ui.buttonText}>
           Create private {mode === "progress" ? "progress" : "location"} link
         </Text>
       </Pressable>
@@ -251,14 +247,14 @@ export default function FamilySharePanel({
             <Pressable
               accessibilityRole="button"
               onPress={() => void copy()}
-              style={s.choice}
+              style={ui.choice}
             >
               <Text>Copy private link</Text>
             </Pressable>
           )}
           {grant.mode === "location" && (
             <>
-              <Text style={s.note}>
+              <Text style={ui.note}>
                 Location is published only while this screen is focused, the
                 trip is active, and fresh passenger GPS is available. If you
                 leave, pause or lose service, the last position may remain
@@ -281,7 +277,7 @@ export default function FamilySharePanel({
                     );
                   }
                 }}
-                style={s.choice}
+                style={ui.choice}
               >
                 <Text>
                   {publishing
@@ -304,17 +300,17 @@ export default function FamilySharePanel({
         accessibilityRole="button"
         disabled={!eligible || busy}
         onPress={revoke}
-        style={[s.choice, (!eligible || busy) && s.disabled]}
+        style={[ui.choice, (!eligible || busy) && ui.disabled]}
       >
         <Text>Revoke all family links</Text>
       </Pressable>
       {!!notice && (
-        <Text accessibilityLiveRegion="polite" style={s.note}>
+        <Text accessibilityLiveRegion="polite" style={ui.note}>
           {notice}
         </Text>
       )}
       {!eligible && (
-        <Text style={s.note}>
+        <Text style={ui.note}>
           Fresh active trip connection required. Sharing is paused.
         </Text>
       )}
@@ -322,18 +318,5 @@ export default function FamilySharePanel({
   );
 }
 const s = StyleSheet.create({
-  card: { backgroundColor: "#fff", padding: 14, borderRadius: 12, gap: 10 },
-  title: { fontSize: 18, fontWeight: "700", color: "#15332D" },
-  note: { color: "#526C63" },
-  choice: {
-    borderWidth: 1,
-    borderColor: "#DCE7DD",
-    padding: 10,
-    borderRadius: 8,
-  },
-  selected: { borderColor: "#006B51", backgroundColor: "#DCF3E4" },
-  button: { backgroundColor: "#006B51", padding: 13, borderRadius: 8 },
-  text: { color: "#fff", textAlign: "center", fontWeight: "600" },
-  url: { color: "#006B51", fontSize: 13 },
-  disabled: { opacity: 0.5 },
+  url: { color: color.green, fontSize: 14 },
 });

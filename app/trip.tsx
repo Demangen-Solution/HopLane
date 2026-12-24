@@ -1,11 +1,13 @@
 import React from "react";
 import { Link } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../src/ui/text";
+import Page from "../src/ui/Page";
+import { ui } from "../src/ui/styles";
+import { color, font } from "../src/ui/theme";
 import { useDemoSession } from "../src/demo/session";
 import JourneyMap from "../src/components/JourneyMap";
 import { demoStops } from "../src/demo/fixtures";
-const green = "#006B51",
-  dark = "#15332D";
 function Button({
   label,
   onPress,
@@ -19,9 +21,9 @@ function Button({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={[s.button, secondary && s.secondary]}
+      style={[ui.button, secondary && ui.secondary]}
     >
-      <Text style={[s.buttonText, secondary && { color: green }]}>{label}</Text>
+      <Text style={secondary ? ui.secondaryText : ui.buttonText}>{label}</Text>
     </Pressable>
   );
 }
@@ -42,67 +44,82 @@ export default function Trip() {
   if (!m.chosen || !j)
     return (
       <View style={s.empty}>
-        <Text>No selected journey</Text>
-        <Link href="/">Return to planner</Link>
+        <Text style={ui.title}>No selected journey</Text>
+        <Text style={ui.note}>Plan a trip first, then follow it here.</Text>
+        <Link href="/plan" style={ui.link}>Return to planner</Link>
       </View>
     );
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.wrap}>
-      <Link href="/" replace style={s.back}>
-        ‹ Plan a journey
-      </Link>
-      <Text accessibilityRole="header" style={s.head}>
-        Your journey
-      </Text>
-      <Text style={s.note}>
-        To {m.chosen.destination} · local simulation only
-      </Text>
+    <Page
+      header={
+        <>
+          <Link href="/plan" replace style={s.back}>
+            ‹ Plan a journey
+          </Link>
+          <Text accessibilityRole="header" style={ui.heading}>
+            Your journey
+          </Text>
+          <Text>
+            To {m.chosen.destination} · local simulation only
+          </Text>
+        </>
+      }
+    >
       <View style={s.banner}>
         <Text style={s.badge}>
           {m.online ? "SIMULATED ONLINE" : "SIMULATED OFFLINE"}
         </Text>
-        <Text style={s.title}>
+        <Text style={ui.title}>
           Rs {m.chosen.plan.farePkr} • {m.chosen.plan.minutes} min estimated
         </Text>
-        <Text style={s.note}>
+        <Text style={ui.note}>
           Demo coordinates, not real travel directions.
         </Text>
       </View>
-      <View style={s.card}>
-        <Text style={s.label}>Journey progress</Text>
-        {j.steps.map((st, i) => (
-          <View key={st.id} style={s.step}>
-            <Text
-              style={{
-                color: i < j.index ? "#006B51" : dark,
-                fontWeight: "800",
-              }}
-            >
-              {i < j.index ? "✓" : i === j.index ? "●" : "○"} {st.label}
-            </Text>
-            <Text style={s.note}>
-              {i < j.index
-                ? "Complete"
-                : i === j.index
-                  ? "Current step"
-                  : "Upcoming"}
-            </Text>
-          </View>
-        ))}
+      <View style={ui.panel}>
+        <Text style={ui.title}>Journey progress</Text>
+        <View>
+          {j.steps.map((st, i) => (
+            <View key={st.id} style={s.step}>
+              <View style={s.rail}>
+                <View
+                  style={[
+                    s.dot,
+                    i < j.index && s.dotDone,
+                    i === j.index && s.dotNow,
+                  ]}
+                />
+                {i < j.steps.length - 1 && (
+                  <View style={[s.line, i < j.index && s.lineDone]} />
+                )}
+              </View>
+              <View style={s.stepText}>
+                <Text style={i <= j.index ? ui.title : s.later}>{st.label}</Text>
+                <Text style={ui.note}>
+                  {i < j.index
+                    ? "Complete"
+                    : i === j.index
+                      ? "Current step"
+                      : "Upcoming"}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
       </View>
       {j.status === "active" && step && (
-        <View style={s.card}>
-          <Text style={s.label}>
+        <View style={ui.panel}>
+          <Text style={ui.title}>
             {step.kind === "walk" ? "Walking guidance" : "Bus stop"}
           </Text>
           {step.kind === "walk" ? (
             <>
-              <Text style={s.title}>{step.label}</Text>
+              <Text style={ui.title}>{step.label}</Text>
               <Button label="Simulate GPS arrival" onPress={a.advanceGps} />
             </>
           ) : (
             <>
-              <Text style={s.title}>{step.label}</Text>
+              <Text style={ui.title}>{step.label}</Text>
               {board && alight && (
                 <JourneyMap
                   from={board}
@@ -111,12 +128,12 @@ export default function Trip() {
                   online={m.online}
                 />
               )}
-              <Text style={s.note}>
+              <Text style={ui.note}>
                 {m.online
                   ? `Estimated ${a.eta.estimatedMinutes ?? "—"} min · demo GPS`
                   : `Last known bus position · ${new Date(m.lastUpdate).toLocaleTimeString()} · not live`}
               </Text>
-              <Text style={s.note}>
+              <Text style={ui.note}>
                 Bus 1 waiting: {a.waitingCount} · Bus 2 waiting:{" "}
                 {a.waitingCountOther}
               </Text>
@@ -148,8 +165,8 @@ export default function Trip() {
                 />
               )}
               <Link href="/driver" asChild>
-                <Pressable style={s.secondary}>
-                  <Text style={s.back}>Open demo driver panel →</Text>
+                <Pressable style={StyleSheet.flatten([ui.button, ui.secondary])}>
+                  <Text style={ui.secondaryText}>Open demo driver panel →</Text>
                 </Pressable>
               </Link>
             </>
@@ -163,16 +180,16 @@ export default function Trip() {
         </View>
       )}
       {j.status === "completed" && (
-        <View style={s.card}>
-          <Text style={s.head}>You arrived ✓</Text>
-          <Text style={s.title}>Reward wallet: {a.balance} demo coins</Text>
-          <Text style={s.note}>
+        <View style={ui.panel}>
+          <Text style={ui.heading}>You arrived ✓</Text>
+          <Text style={ui.title}>Reward wallet: {a.balance} demo coins</Text>
+          <Text style={ui.note}>
             Real ride redemption coming soon; no cash value.
           </Text>
         </View>
       )}
       {j.status === "cancelled" && (
-        <Text style={s.title}>Journey cancelled.</Text>
+        <Text style={ui.title}>Journey cancelled.</Text>
       )}
       {a.walletSaveNotice !== "" && (
         <Text style={s.notice}>{a.walletSaveNotice}</Text>
@@ -182,49 +199,22 @@ export default function Trip() {
           {m.notice}
         </Text>
       )}
-    </ScrollView>
+    </Page>
   );
 }
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#F3F7F2" },
-  wrap: {
-    width: "100%",
-    maxWidth: 680,
-    alignSelf: "center",
-    padding: 20,
-    gap: 14,
-    paddingBottom: 48,
-  },
-  empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
-  back: { color: green, fontWeight: "800" },
-  head: { fontSize: 30, color: dark, fontWeight: "900" },
-  banner: { backgroundColor: "#E1F3E8", borderRadius: 18, padding: 18, gap: 6 },
-  badge: { fontSize: 12, fontWeight: "800", color: green },
-  title: { fontSize: 16, fontWeight: "700", color: dark },
-  note: { fontSize: 13, color: "#587068", lineHeight: 20 },
-  card: { borderRadius: 18, backgroundColor: "#fff", padding: 18, gap: 12 },
-  label: { fontSize: 17, color: dark, fontWeight: "800" },
-  step: {
-    borderLeftWidth: 3,
-    borderLeftColor: green,
-    paddingLeft: 14,
-    paddingVertical: 7,
-    gap: 3,
-  },
-  button: {
-    backgroundColor: green,
-    borderRadius: 12,
-    padding: 14,
-    alignItems: "center",
-  },
-  buttonText: { fontWeight: "800", color: "white" },
-  secondary: {
-    backgroundColor: "white",
-    borderWidth: 1,
-    borderColor: green,
-    borderRadius: 12,
-    padding: 14,
-    alignItems: "center",
-  },
-  notice: { color: dark, fontWeight: "700", lineHeight: 22 },
+  empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 6, padding: 24, backgroundColor: color.sheet },
+  back: { color: color.ink, fontFamily: font.bold, fontSize: 15, paddingVertical: 6 },
+  banner: { backgroundColor: color.greenTint, borderRadius: 14, padding: 18, gap: 4 },
+  badge: { fontSize: 13, fontWeight: "700", color: color.green },
+  step: { flexDirection: "row", gap: 14 },
+  rail: { width: 20, alignItems: "center" },
+  dot: { width: 20, height: 20, borderRadius: 10, marginTop: 2, borderWidth: 4, borderColor: color.line, backgroundColor: color.white },
+  dotDone: { borderColor: color.green, backgroundColor: color.green },
+  dotNow: { borderColor: color.ink, backgroundColor: color.yellow },
+  line: { flex: 1, width: 4, backgroundColor: color.line },
+  lineDone: { backgroundColor: color.green },
+  stepText: { flex: 1, paddingBottom: 14 },
+  later: { fontSize: 17, lineHeight: 24, color: color.muted },
+  notice: { fontWeight: "700", lineHeight: 22 },
 });

@@ -3,7 +3,7 @@ const root=resolve(process.argv[2]??'./dist');
 const server=createServer(async(req,res)=>{try{const u=req.url.split('?')[0],p=path.resolve(root,u==='/'||!u.includes('.')?'index.html':'.'+u);if(!p.startsWith(root+path.sep))throw Error('invalid static path');const f=await readFile(p);res.setHeader('Content-Type',p.endsWith('.js')||p.endsWith('.mjs')?'application/javascript':p.endsWith('.html')?'text/html':p.endsWith('.css')?'text/css':'application/octet-stream');res.end(f)}catch{res.statusCode=404;res.end('Not found')}});await new Promise(r=>server.listen(8770,'127.0.0.1',r));const browser=await launchBrowser();
 try{
  const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:8770/'); await page.getByRole('button',{name:'Chingchi & shared rickshaw guidance'}).click();
+ await page.goto('http://127.0.0.1:8770/plan'); await page.getByRole('button',{name:'Chingchi & shared rickshaw guidance'}).click();
  await page.getByRole('heading',{name:'Shared transport'}).waitFor();
  await page.getByLabel('Shared transport origin').fill('Lyari Machi Market');await page.getByLabel('Shared transport destination').fill('Lasbela');
  await page.getByRole('button',{name:'Confirm places & find verified routes'}).click();await page.getByText(/Verified catalogue is not configured/).waitFor();

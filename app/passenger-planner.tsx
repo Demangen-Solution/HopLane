@@ -1,14 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import VoiceDestination from "../src/components/VoiceDestination";
 import TravelQuestionAudio from "../src/components/TravelQuestionAudio";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Pressable, View } from "react-native";
+import { Text, TextInput } from "../src/ui/text";
+import Page from "../src/ui/Page";
+import { ui } from "../src/ui/styles";
 import * as Location from "expo-location";
 import { useAuth } from "../src/auth/AuthProvider";
 import { supabase } from "../src/auth/client";
@@ -51,9 +47,9 @@ function Button({
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      style={[s.button, disabled && s.disabled]}
+      style={[ui.button, disabled && ui.disabled]}
     >
-      <Text style={s.buttonText}>{title}</Text>
+      <Text style={ui.buttonText}>{title}</Text>
     </Pressable>
   );
 }
@@ -79,11 +75,11 @@ function StopPicker({
     st.name.toLowerCase().includes(query.toLowerCase().trim()),
   );
   return (
-    <View style={s.card}>
-      <Text style={s.title}>{title}</Text>
+    <View style={ui.panel}>
+      <Text style={ui.title}>{title}</Text>
       <TextInput
         accessibilityLabel={title + " filter"}
-        style={s.input}
+        style={ui.input}
         editable={!disabled}
         value={query}
         onChangeText={setQuery}
@@ -100,10 +96,10 @@ function StopPicker({
           disabled={disabled}
           key={st.id}
           onPress={() => onSelect(st)}
-          style={[s.option, selected === st.id && s.selected]}
+          style={[ui.choice, selected === st.id && ui.chosen]}
         >
           <Text>{st.name}</Text>
-          <Text style={s.note}>
+          <Text style={ui.note}>
             {st.lat.toFixed(5)}, {st.lon.toFixed(5)}
           </Text>
         </Pressable>
@@ -183,13 +179,16 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
       setOriginId(undefined);
     });
   return (
-    <ScrollView
-      contentContainerStyle={s.wrap}
-      keyboardShouldPersistTaps="handled"
+    <Page
+      header={
+        <>
+          <Text accessibilityRole="header" style={ui.heading}>
+            Plan a verified bus trip
+          </Text>
+          <Text>Routes whose stops and fares have been checked.</Text>
+        </>
+      }
     >
-      <Text accessibilityRole="header" style={s.heading}>
-        Plan a verified bus trip
-      </Text>
       <Button title="Resume active trip" disabled={busy || offlineOnly} onPress={() => void run(async () => {
         if (!supabase) throw new Error("Service unavailable");
         const { data, error } = await supabase.from("trips").select("id").eq("passenger_id", accountId).eq("status", "active").order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -197,14 +196,14 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
         if (!data) { pendingTrip.current = false; throw new Error("No active trip found."); }
         router.push({pathname:"/active-trip",params:{tripId:parseTripId(data.id)}});
       })} />
-      <Text style={s.note}>
+      <Text style={ui.note}>
         Verified catalogue with optional offline snapshot. Stops are confirmed by an administrator;
         no guessed address or live fare. Walking distances and journey times are
         estimates, not turn-by-turn directions.
       </Text>
       {tripId ? (
-        <View style={s.card}>
-          <Text style={s.title}>Trip created</Text>
+        <View style={ui.panel}>
+          <Text style={ui.title}>Trip created</Text>
           <Text selectable>{tripId}</Text>
           <Text>Trip preparation is complete.</Text>
           <Button
@@ -235,11 +234,11 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
           />
           {busy && <Text accessibilityLiveRegion="polite">Working…</Text>}
           {!!message && (
-            <Text accessibilityRole="alert" style={s.error}>
+            <Text accessibilityRole="alert" style={ui.error}>
               {message}
             </Text>
           )}
-          {cached && <Text style={s.note}>OFFLINE SNAPSHOT · Last downloaded routes and estimates only. Actual bus availability is unknown. Connect before starting trip.</Text>}
+          {cached && <Text style={ui.note}>OFFLINE SNAPSHOT · Last downloaded routes and estimates only. Actual bus availability is unknown. Connect before starting trip.</Text>}
           {catalogue &&
             (!catalogue.routes.length ? (
               <Text accessibilityRole="alert">
@@ -248,7 +247,7 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
               </Text>
             ) : (
               <>
-                <Text style={s.note}>
+                <Text style={ui.note}>
                   Verified catalogue fetched{" "}
                   {new Date(catalogue.fetchedAt).toLocaleTimeString()} •{" "}
                   {catalogue.routes.length} active route patterns
@@ -282,7 +281,7 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                   if(intent.maxMinutes!==null)setMinutes(String(intent.maxMinutes));
                   if(intent.preference!==null)setPreference(intent.preference);
                 }} />}
-                <Text style={s.note}>Choose the matching verified stop below. Voice suggestions are not geocoding or a confirmed destination.</Text>
+                <Text style={ui.note}>Choose the matching verified stop below. Voice suggestions are not geocoding or a confirmed destination.</Text>
                 <StopPicker
                   title="Destination stop"
                   suggestion={destinationSuggestion}
@@ -297,12 +296,12 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                 {destination && (
                   <Text>Confirmed destination: {destination.name}</Text>
                 )}
-                <View style={s.card}>
+                <View style={ui.panel}>
                   <TravelQuestionAudio stage="preferences" />
                   <Text>Budget (PKR)</Text>
                   <TextInput
                     accessibilityLabel="Budget in PKR"
-                    style={s.input}
+                    style={ui.input}
                     keyboardType="numeric"
                     editable={!busy}
                     value={budget}
@@ -314,7 +313,7 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                   <Text>Minutes available</Text>
                   <TextInput
                     accessibilityLabel="Minutes available"
-                    style={s.input}
+                    style={ui.input}
                     keyboardType="numeric"
                     editable={!busy}
                     value={minutes}
@@ -332,7 +331,7 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                       }}
                       disabled={busy}
                       key={p}
-                      style={[s.option, preference === p && s.selected]}
+                      style={[ui.choice, preference === p && ui.chosen]}
                       onPress={() => {
                         edit();
                         setPreference(p);
@@ -393,10 +392,10 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                     }}
                     disabled={busy}
                     key={i}
-                    style={[s.card, selected === i && s.selected]}
+                    style={[ui.panel, selected === i && ui.chosen]}
                     onPress={() => setSelected(i)}
                   >
-                    <Text style={s.title}>
+                    <Text style={ui.title}>
                       Option {i + 1} · {p.minutes} min (estimated) · PKR{" "}
                       {p.farePkr}
                       {p.legs.some(
@@ -480,7 +479,7 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
             ))}
         </>
       )}
-    </ScrollView>
+    </Page>
   );
 }
 export default function PassengerPlanner() {
@@ -495,8 +494,16 @@ export default function PassengerPlanner() {
     auth.profileLoading
   )
     return (
-      <View style={s.wrap}>
-        <Text style={s.heading}>Verified route planner</Text>
+      <Page
+        header={
+          <>
+            <Text accessibilityRole="header" style={ui.heading}>
+              Verified route planner
+            </Text>
+            <Text>Routes whose stops and fares have been checked.</Text>
+          </>
+        }
+      >
         <Text>
           {!auth.configured
             ? "Service is not configured. Real trip creation is disabled."
@@ -506,38 +513,7 @@ export default function PassengerPlanner() {
         </Text>
         <Button title="Account" onPress={() => router.push("/account")} />
         {auth.configured && !auth.session && !auth.initializing && <Button title="Use downloaded routes (offline only)" onPress={()=>setGuestOffline(true)} />}
-      </View>
+      </Page>
     );
   return <Planner key={auth.session.user.id+":"+(auth.profile?"verified":"offline")} accountId={auth.session.user.id} offlineOnly={!auth.profile} />;
 }
-const s = StyleSheet.create({
-  wrap: { padding: 20, gap: 12, backgroundColor: "#F3F7F2" },
-  heading: { fontSize: 27, fontWeight: "700", color: "#15332D" },
-  title: { fontSize: 17, fontWeight: "600" },
-  note: { color: "#526C63" },
-  button: { backgroundColor: "#006B51", padding: 14, borderRadius: 9 },
-  buttonText: { color: "#fff", fontWeight: "600", textAlign: "center" },
-  disabled: { opacity: 0.5 },
-  card: {
-    backgroundColor: "#fff",
-    padding: 12,
-    gap: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#DCE7DD",
-  },
-  input: {
-    padding: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#B9D0C5",
-  },
-  option: {
-    padding: 11,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderColor: "#DCE7DD",
-  },
-  selected: { borderColor: "#006B51", backgroundColor: "#DCF3E4" },
-  error: { color: "#8D2A23" },
-});
