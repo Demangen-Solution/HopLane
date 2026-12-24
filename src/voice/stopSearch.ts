@@ -91,8 +91,13 @@ function score(query: string[], name: string[]): number {
 
 export function findStops<T extends { name: string }>(stops: T[], query: string): T[] {
   const typed = query.toLowerCase().trim();
+  // "orangi" means Orangi Town before Korangi, which only contains those letters.
+  const at = (stop: T) => {
+    const name = stop.name.toLowerCase();
+    return name === typed ? 0 : (" " + name).replace(/[(-]/g, " ").includes(" " + typed) ? 1 : 2;
+  };
   const exact = stops.filter((stop) => stop.name.toLowerCase().includes(typed));
-  if (!typed || exact.length) return exact;
+  if (!typed || exact.length) return typed ? exact.sort((a, b) => at(a) - at(b)) : exact;
   const spoken = sounds(typed);
   return stops
     .map((stop) => ({ stop, score: score(spoken, sounds(stop.name)) }))

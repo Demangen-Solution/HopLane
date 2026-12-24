@@ -4,10 +4,14 @@ export type Spoken = { ur: string; hi: string };
 export type DeviceVoice = { identifier: string; name: string; language: string; quality?: string };
 export type SpeechChoice = { text: string; language: string; voice?: string };
 
-export const travelQuestions: Record<"destination" | "preferences", Spoken> = {
+export const travelQuestions: Record<"destination" | "preferences" | "budget", Spoken> = {
   destination: {
     ur: "آپ کہاں جانا چاہتے ہیں؟ جگہ یا قریبی مشہور مقام کا نام بتائیں۔",
     hi: "आप कहाँ जाना चाहते हैं? जगह या क़रीबी मशहूर मक़ाम का नाम बताएँ।",
+  },
+  budget: {
+    ur: "آپ کا بجٹ کتنا ہے؟ کم کرایہ چاہیے، کم سٹاپ، یا کم بسیں بدلنی ہیں؟",
+    hi: "आप का बजट कितना है? कम किराया चाहिए, कम स्टॉप, या कम बसें बदलनी हैं?",
   },
   preferences: {
     ur: "آپ کا بجٹ کتنا ہے؟ کتنی دیر میں پہنچنا ہے؟ سستی، تیز، یا درمیانی سواری چاہیے؟",

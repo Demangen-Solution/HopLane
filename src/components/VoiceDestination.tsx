@@ -142,7 +142,7 @@ export default function VoiceDestination({
           <Text style={styles.note}>
             {aiReady
               ? "AI transcript extraction requires a configured server. Review the words and send only if you agree."
-              : "Live AI voice is not connected; use text for this demo."}
+              : "Sign in to use AI voice, or type your destination."}
           </Text>
           {speechConstructor() && (
             <>

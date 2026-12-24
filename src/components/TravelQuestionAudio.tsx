@@ -6,9 +6,10 @@ import { travelQuestions } from "../voice/speech";
 
 const written = {
   destination: "Aap kahaan jaana chahte hain? Jagah ya qareebi mashhoor maqam ka naam batayein.",
+  budget: "Aap ka budget kitna hai? Kam kiraya chahiye, kam stop, ya kam buses badalni hain?",
   preferences: "Aap ka budget kitna hai? Kitni dair mein pohanchna hai? Sasti, tez, ya darmiyani sawari chahiye?",
 };
-export default function TravelQuestionAudio({ stage }: { stage: "destination" | "preferences" }) {
+export default function TravelQuestionAudio({ stage }: { stage: keyof typeof travelQuestions }) {
   const [notice, setNotice] = useState("");
   const request = useRef(0);
   useEffect(
@@ -38,7 +39,7 @@ export default function TravelQuestionAudio({ stage }: { stage: "destination" | 
     <View style={s.group}>
       <Text style={s.note}>{written[stage]}</Text>
       <Pressable accessibilityRole="button" onPress={() => void play()} style={s.button}>
-        <Text style={s.label}>🔊 Hear {stage === "destination" ? "destination question" : "travel questions"}</Text>
+        <Text style={s.label}>🔊 Hear {{ destination: "destination question", budget: "budget question", preferences: "travel questions" }[stage]}</Text>
       </Pressable>
       {!!notice && <Text accessibilityLiveRegion="polite" style={s.note}>{notice}</Text>}
     </View>

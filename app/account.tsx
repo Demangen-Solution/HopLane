@@ -161,14 +161,13 @@ function Account() {
       <View style={ui.panel}>
         {!auth.configured ? (
           <>
-            <Text style={ui.title}>Demo mode</Text>
+            <Text style={ui.title}>Accounts are off</Text>
             <Text style={ui.note}>
-              Account service is not configured. No real sign-up, driver or
-              admin permissions are available. You may explore the separate
-              local demo.
+              This copy of HopLane has no account service, so signing in is not possible.
+              You can still plan trips.
             </Text>
             <Link href="/plan" replace style={ui.link}>
-              Explore demo
+              Plan a trip
             </Link>
           </>
         ) : auth.initializing ? (
