@@ -45,7 +45,7 @@ jobs:
         env:
           CI: '1'
       - name: Build bundled release-like APK with Expo test signing
-        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -Pexpo.useLegacyPackaging=true
         working-directory: android
       - name: Verify embedded JS bundle and APK signature
         run: |

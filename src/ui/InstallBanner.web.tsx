@@ -41,7 +41,7 @@ export default function InstallBanner() {
         <Image source={require("../../assets/icon.png")} style={s.icon} />
         <View style={s.words}>
           <Text style={s.title}>Install HopLane</Text>
-          <Text style={s.note}>Android test app, 28 MB</Text>
+          <Text style={s.note}>Android test app, 68 MB</Text>
         </View>
         <a href={APK} download="HopLane.apk" onClick={() => setStarted(true)} style={{ textDecoration: "none" }}>
           <View style={s.install}>
