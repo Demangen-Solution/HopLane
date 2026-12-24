@@ -562,6 +562,39 @@ try {
     await phone.button("Verified public transport planner").click();
     await phone.see("Sign in with a verified profile to plan a trip.");
   });
+  await check("account: the only admin cannot delete themselves", async () => {
+    await phone.login("admin@example.test");
+    await phone.button("Delete account").click();
+    await phone.field("Password to confirm deletion").fill(PASSWORD);
+    await phone.button("Permanently delete account").click();
+    await phone.see(/You are the only admin/);
+    await phone.see("Verified account role: admin");
+    await phone.button("Sign out").click();
+    await phone.see("Signed out.");
+  });
+  await check("account: deletion needs the right password and can be abandoned", async () => {
+    await phone.login("rider@example.test");
+    await phone.button("Delete account").click();
+    await phone.button("Permanently delete account").click();
+    await phone.see("Enter your password to delete this account.");
+    await phone.field("Password to confirm deletion").fill("wrong-password");
+    await phone.button("Permanently delete account").click();
+    await phone.see("That password is not correct. Nothing was deleted.");
+    assert(!(await phone.overflow()));
+    await phone.shot("delete-account-mobile");
+    await phone.button("Keep my account").click();
+    await phone.button("Delete account").waitFor();
+    assert.equal(backend.calls.filter((c) => c.name === "delete_my_account").length, 1);
+  });
+  await check("account: deletion removes the account and its trips, then signs out", async () => {
+    await phone.button("Delete account").click();
+    await phone.field("Password to confirm deletion").fill(PASSWORD);
+    await phone.button("Permanently delete account").click();
+    await phone.see("Your account and its data were permanently deleted.");
+    await phone.field("Email").waitFor();
+    const { rows } = await backend.db.query("select (select count(*)::int from auth.users where id=$1) users,(select count(*)::int from public.trips where passenger_id=$1) trips", [rider.id]);
+    assert.deepEqual(rows[0], { users: 0, trips: 0 });
+  });
   await check("no page errors and no request to any outside host", async () => {
     for (const ui of [guest, boss, wheel, phone, trip, shared]) {
       assert.deepEqual(ui.errors, []);

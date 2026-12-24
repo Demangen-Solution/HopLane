@@ -135,7 +135,7 @@ export async function createBackend() {
       return user && user.confirmed && user.password === data.password
         ? reply(200, session(user))
         : reply(400, {
-            code: "invalid_credentials",
+            error_code: "invalid_credentials",
             message: "Invalid login credentials",
           });
     }

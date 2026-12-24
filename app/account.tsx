@@ -15,6 +15,7 @@ import {
   useOptionalAuth,
 } from "../src/auth/AuthProvider";
 import { supabase } from "../src/auth/client";
+import { deleteAccount, deleteMessages } from "../src/auth/deleteAccount";
 import {
   validateAccountForm,
   canOperateDriver,
@@ -24,17 +25,23 @@ function Button({
   label,
   onPress,
   disabled = false,
+  danger = false,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  danger?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      style={[s.button, disabled && { opacity: 0.5 }]}
+      style={[
+        s.button,
+        danger && { backgroundColor: "#A32020" },
+        disabled && { opacity: 0.5 },
+      ]}
     >
       <Text style={s.buttonText}>{label}</Text>
     </Pressable>
@@ -48,6 +55,7 @@ function Account() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [deleting, setDeleting] = useState(false);
   async function submit() {
     if (!supabase || busy) return;
     const error = validateAccountForm(
@@ -119,6 +127,31 @@ function Account() {
       setBusy(false);
     }
   }
+  async function removeAccount() {
+    const email = auth.session?.user.email;
+    if (!supabase || !email || busy) return;
+    if (!password) {
+      setMessage("Enter your password to delete this account.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const outcome = await deleteAccount(
+        supabase,
+        email,
+        password,
+        stopDriverTracking,
+      );
+      setMessage(deleteMessages[outcome]);
+      if (outcome === "deleted") setDeleting(false);
+    } catch {
+      setMessage(deleteMessages.refused);
+    } finally {
+      setPassword("");
+      setBusy(false);
+    }
+  }
   return (
     <ScrollView
       style={s.screen}
@@ -183,6 +216,58 @@ function Account() {
               </>
             )}
             <Button label="Sign out" onPress={signOut} disabled={busy} />
+            {deleting ? (
+              <View style={s.danger}>
+                <Text accessibilityRole="header" style={s.title}>
+                  Delete your account?
+                </Text>
+                <Text style={s.note}>
+                  This permanently deletes your profile, trips, family links,
+                  reward points and driver shifts. An active trip or shift ends
+                  now. This cannot be undone.
+                </Text>
+                <TextInput
+                  style={s.input}
+                  accessibilityLabel="Password to confirm deletion"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoComplete="current-password"
+                  editable={!busy}
+                />
+                <Button
+                  label={busy ? "Please wait…" : "Permanently delete account"}
+                  onPress={removeAccount}
+                  disabled={busy}
+                  danger
+                />
+                <Button
+                  label="Keep my account"
+                  onPress={() => {
+                    setDeleting(false);
+                    setPassword("");
+                    setMessage("");
+                  }}
+                  disabled={busy}
+                />
+              </View>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setDeleting(true);
+                  setPassword("");
+                  setMessage("");
+                }}
+                disabled={busy}
+              >
+                <Text style={[s.back, { color: "#A32020" }]}>
+                  Delete account
+                </Text>
+              </Pressable>
+            )}
           </>
         ) : (
           <>
@@ -249,6 +334,10 @@ function Account() {
                   : "New here? Create account"}
               </Text>
             </Pressable>
+            <Text style={s.note}>
+              To delete your account and its data, sign in and choose Delete
+              account.
+            </Text>
           </>
         )}
         {!!message && (
@@ -284,6 +373,13 @@ const s = StyleSheet.create({
   card: { padding: 22, borderRadius: 20, backgroundColor: "white", gap: 14 },
   title: { fontSize: 20, fontWeight: "800", color: "#15332D" },
   note: { color: "#587068", lineHeight: 20 },
+  danger: {
+    borderWidth: 1,
+    borderColor: "#A32020",
+    borderRadius: 12,
+    padding: 16,
+    gap: 12,
+  },
   input: {
     borderWidth: 1,
     borderColor: "#DCE7DD",
