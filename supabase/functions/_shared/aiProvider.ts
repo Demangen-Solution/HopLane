@@ -13,3 +13,16 @@ export function providerConfigured(config: AiProviderConfig): boolean {
   if (config.provider === "gemini") return !!config.geminiKey && /^gemini-[A-Za-z0-9.-]+$/.test(config.geminiModel || "");
   return false;
 }
+/** Why a provider refused, for the server log only; people see a plain message. */
+export async function providerError(provider: string, response: Response): Promise<Error> {
+  let reason = "";
+  try {
+    const message = (await response.json())?.error?.message;
+    if (typeof message === "string") reason = ": " + message.replace(/[\u0000-\u001f]/g, " ").replace(/sk-\S+/g, "[key]").slice(0, 200);
+  } catch { /* The status alone still tells what kind of failure it was. */ }
+  return new Error(provider + " replied " + response.status + reason);
+}
+/** Never logs what the person said: a JSON error can quote the model's text. */
+export function logFailure(name: string, error: unknown) {
+  console.error(name + ":", error instanceof SyntaxError ? "output was not JSON" : error instanceof Error ? error.message : "failed");
+}

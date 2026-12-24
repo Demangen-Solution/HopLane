@@ -1,5 +1,5 @@
 import { base64Audio, MAX_AUDIO_BYTES, parseAudioTranscript, validateAudio } from "../_shared/voiceAudio.ts";
-import { providerConfigured, type AiProviderConfig } from "../_shared/aiProvider.ts";
+import { logFailure, providerConfigured, providerError, type AiProviderConfig } from "../_shared/aiProvider.ts";
 import { voiceQuota } from "../_shared/voiceQuota.ts";
 import { remuxAacToM4a } from "../_shared/voiceM4a.ts";
 type Config = AiProviderConfig & { supabaseUrl: string; supabaseKey: string };
@@ -63,7 +63,7 @@ export function createAudioHandler(config: Config, transport = fetch, now = Date
               body:JSON.stringify({model:config.openrouterModel,input_audio:{data:base64Audio(m4a),format:"m4a"},provider:{data_collection:"deny"}}),
               redirect:"error",signal:AbortSignal.timeout(15000)
             });
-            if (!result.ok) throw new Error("Provider unavailable.");
+            if (!result.ok) throw await providerError(config.provider, result);
             const data=await result.json();
             const transcript=parseAudioTranscript({transcript:data?.text});
             return reply(200,{transcript,requiresConfirmation:true});
@@ -84,7 +84,7 @@ export function createAudioHandler(config: Config, transport = fetch, now = Date
               method:"POST",headers:{Authorization:"Bearer "+config.openaiKey},body,
               redirect:"error",signal:AbortSignal.timeout(15000)
             });
-            if(!result.ok)throw new Error("Provider unavailable.");
+            if (!result.ok) throw await providerError(config.provider, result);
             const data=await result.json();
             const transcript=parseAudioTranscript({transcript:data?.text});
             return reply(200,{transcript,requiresConfirmation:true});
@@ -98,7 +98,7 @@ export function createAudioHandler(config: Config, transport = fetch, now = Date
             generationConfig:{responseMimeType:"application/json",responseJsonSchema:{type:"object",properties:{transcript:{type:"string"}},required:["transcript"],additionalProperties:false},maxOutputTokens:512}
           })
         });
-        if (!result.ok) throw new Error("Provider unavailable");
+        if (!result.ok) throw await providerError(config.provider, result);
         const data = await result.json();
         const candidate = data?.candidates?.[0];
         if (candidate?.finishReason !== "STOP") throw new Error("Incomplete response");
@@ -106,7 +106,8 @@ export function createAudioHandler(config: Config, transport = fetch, now = Date
         const transcript = parseAudioTranscript(JSON.parse(text));
         return reply(200, { transcript, requiresConfirmation:true });
       } finally { audio.fill(0); }
-    } catch {
+    } catch (error) {
+      logFailure("voice-transcribe", error);
       return reply(502,{error:"Transcription unavailable. Enter the destination manually."});
     }
   };

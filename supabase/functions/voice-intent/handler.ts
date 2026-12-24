@@ -6,7 +6,7 @@ import {
 } from "../_shared/voiceIntent.ts";
 
 import { voiceQuota } from "../_shared/voiceQuota.ts";
-import { providerConfigured, type AiProviderConfig } from "../_shared/aiProvider.ts";
+import { logFailure, providerConfigured, providerError, type AiProviderConfig } from "../_shared/aiProvider.ts";
 
 export type Config = AiProviderConfig & {
   supabaseUrl: string;
@@ -150,7 +150,7 @@ export function createHandler(
             provider:{require_parameters:true,data_collection:"deny",allow_fallbacks:false},
           }),
         });
-        if (!result.ok) throw new Error("Provider unavailable.");
+        if (!result.ok) throw await providerError(config.provider, result);
         const data=await result.json();
         if (!Array.isArray(data?.choices) || data.choices.length!==1) throw new Error("Unexpected output.");
         const choice=data.choices[0];
@@ -173,7 +173,7 @@ export function createHandler(
             max_output_tokens:512,
           }),
         });
-        if (!result.ok) throw new Error("Provider unavailable.");
+        if (!result.ok) throw await providerError(config.provider, result);
         const data = await result.json();
         if (data?.status !== "completed" || !Array.isArray(data.output)) throw new Error("Incomplete output.");
         const parts = data.output.filter((item:{type?:unknown;role?:unknown})=>item.type==="message"&&item.role==="assistant").flatMap((item:{status?:unknown;content?:unknown})=>{
@@ -212,10 +212,7 @@ export function createHandler(
           }),
         },
       );
-      if (!result.ok)
-        return reply(502, {
-          error: "Voice extraction unavailable. Enter destination manually.",
-        });
+      if (!result.ok) throw await providerError(config.provider, result);
       const data = await result.json();
       const candidate = data?.candidates?.[0];
       if (candidate?.finishReason !== "STOP")
@@ -228,7 +225,8 @@ export function createHandler(
         .join("");
       const intent = validateIntent(JSON.parse(text), transcript);
       return reply(200, { intent, requiresConfirmation: true });
-    } catch {
+    } catch (error) {
+      logFailure("voice-intent", error);
       return reply(502, {
         error: "Voice extraction unavailable. Enter destination manually.",
       });
