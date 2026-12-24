@@ -1,6 +1,6 @@
 .site {
   --ink: #15332d; --green: #006b51; --deep: #004a39; --yellow: #ffc629; --red: #d62839; --sky: #cfe6e9; --pad: clamp(20px, 5vw, 72px);
-  position: absolute; inset: 0; overflow: hidden auto; background: #fff; color: var(--ink);
+  position: absolute; inset: 0; overflow: hidden auto; container-type: size; background: #fff; color: var(--ink);
   font: 400 1.125rem/1.6 HopLaneBody, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
 }
 .site *, .site *::before { box-sizing: border-box; }
@@ -29,7 +29,7 @@
 .site .more { display: inline-block; padding: 10px 0; font-family: HopLaneBody, sans-serif; text-decoration-thickness: 2px; }
 
 /* First screen: a yellow street with a bus pulling in */
-.site .hero { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 100svh; overflow: hidden; padding-top: 104px; background: var(--yellow); }
+.site .hero { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 100cqh; overflow: hidden; padding-top: 104px; background: var(--yellow); }
 .site .hero-in { position: relative; z-index: 1; padding: 0 var(--pad); }
 .site .hero h1 { max-width: 12.5em; }
 .site .hero-in > p { margin-top: 16px; max-width: 44ch; font-size: clamp(1.125rem, 1.6vw, 1.35rem); line-height: 1.45; }
@@ -60,7 +60,7 @@
 .site .tickets b { font-size: 1.55rem; line-height: 1.2; }
 @media (min-height: 600px) and (prefers-reduced-motion: no-preference) {
   .site .ride { height: calc(var(--stops) * 85vh); }
-  .site .ride-view { position: sticky; top: 0; display: flex; flex-direction: column; height: 100svh; padding-top: clamp(28px, 6vh, 64px); }
+  .site .ride-view { position: sticky; top: 0; display: flex; flex-direction: column; height: 100cqh; padding-top: clamp(28px, 6vh, 64px); }
   .site .world { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 0; padding: clamp(16px, 5vh, 56px) 0 60px; will-change: transform; }
   .site .world > li { position: relative; flex: 0 0 100%; display: flex; flex-direction: column; align-items: center; padding: 0 20px; }
   .site .world > li::after { content: ""; flex: 1; width: 14px; background: var(--ink); }

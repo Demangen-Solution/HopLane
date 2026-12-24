@@ -1,7 +1,7 @@
 {
   "name": "HopLane",
   "short_name": "HopLane",
-  "description": "Karachi bus trips by fare and time, guided from stop to stop.",
+  "description": "Karachi bus trips by fare and changes, guided from stop to stop.",
   "start_url": "/plan",
   "scope": "/",
   "display": "standalone",
