@@ -1,10 +1,10 @@
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { planJourneys } from "../domain/routeEngine";
-import { demoDestination, demoOrigin, demoRoutes, demoStops } from "../demo/fixtures";
+import { karachiRoutes, officialRoutes, unofficialRoutes } from "../routes/karachi";
+import { fareText, planTrips } from "../routes/planTrips";
 import { Bus, Skyline } from "./art";
 import { Go, Site } from "./Site";
 gsap.registerPlugin(useGSAP, ScrollTrigger);
@@ -12,34 +12,28 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 // Tall enough to ride, and no request for less motion. site.css uses the same query.
 const RIDE = "(min-height: 600px) and (prefers-reduced-motion: no-preference)";
 
-function Tickets() {
-  const plans = useMemo(
-    () =>
-      planJourneys(demoStops, demoRoutes, {
-        origin: demoOrigin, destination: demoDestination, budgetPkr: 200,
-        maxMinutes: 60, preference: "cheapest", maxWalkMeters: 200,
-      }).slice(0, 2),
-    [],
-  );
+const example = planTrips(karachiRoutes, "Tower", "Bahria Town")[0];
+function Ticket() {
   return (
     <ul className="tickets">
-      {plans.map((p) => (
-        <li key={p.farePkr}>
-          <b>Rs {p.farePkr}</b>
-          <span>{p.minutes} min</span>
-          <span>{p.transfers === 0 ? "No change" : p.transfers === 1 ? "1 change" : `${p.transfers} changes`}</span>
+      {example.rides.map((ride) => (
+        <li key={ride.id}>
+          <b>{ride.code}</b>
+          <span>{ride.from} to {ride.to}</span>
+          <span>{fareText(ride.fare)}</span>
         </li>
       ))}
     </ul>
   );
 }
+const chingchi = unofficialRoutes.filter((route) => route.mode === "chingchi").length;
 const stops: { title: string; text: string; extra?: React.ReactNode }[] = [
   { title: "Say where you're going", text: "Speak or type a place or landmark. You check the words before HopLane searches." },
-  { title: "Set your budget and time", text: "Tell it how many rupees and minutes you have, and whether cheap or fast matters more." },
-  { title: "Compare the buses", text: "See fare, time and changes side by side. These two come from our sample routes.", extra: <Tickets /> },
-  { title: "Tap “I'm waiting”", text: "Walk to the stop and tap once. The driver of the next matching bus hears that someone is there." },
-  { title: "Get on, and change if you need to", text: "Confirm the bus you boarded. HopLane then tells you where to get off and what to catch next." },
-  { title: "Arrive", text: "The trip closes, sharing stops, and you earn points. Points have no cash value yet." },
+  { title: "Set your budget", text: "Tell it how many rupees you have, and whether you want fewer changes, fewer stops or the lowest fare." },
+  { title: "Compare the buses", text: `See the buses, changes and fare range together. This is Tower to Bahria Town, changing at ${example.rides[0].to}.`, extra: <Ticket /> },
+  { title: "Get on the right bus", text: "HopLane names the bus and the end of the line it's heading for, so you know what to ask the conductor." },
+  { title: "Change where it says", text: "Tap when you get off. Your next bus and its stops come up, one ride at a time." },
+  { title: "Arrive", text: "Tap once more and the trip is done. HopLane doesn't track you on the way." },
 ];
 
 export default function Landing() {
@@ -88,7 +82,7 @@ export default function Landing() {
           <Skyline />
           <div className="hero-in">
             <h1>Tell us where. We'll tell you which bus.</h1>
-            <p>HopLane plans Karachi bus trips by fare and time, then guides you from stop to stop.</p>
+            <p>HopLane finds Karachi buses by fare and changes, then guides you from stop to stop.</p>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -101,7 +95,7 @@ export default function Landing() {
                 <input id="place" value={place} maxLength={120} autoComplete="off" placeholder="Landhi, Saddar, a landmark" onChange={(e) => setPlace(e.target.value)} />
                 <button type="submit">Find my bus</button>
               </div>
-              <small>You'll see sample routes for now. Checked Karachi routes come next.</small>
+              <small>{officialRoutes.length} operator-listed routes, plus {unofficialRoutes.length} unconfirmed bus and chingchi routes from riders' lists.</small>
             </form>
           </div>
           <div className="road"><Bus board={board} /></div>
@@ -134,8 +128,8 @@ export default function Landing() {
           </div>
           <div>
             <h2>The driver hears a number, never your name</h2>
-            <p>When you tap “I'm waiting”, the drivers of matching buses get a spoken count for the stop ahead. They don't see who you are, where you came from or where you're going.</p>
-            <p>Once you board, your signal disappears from every other bus.</p>
+            <p>On live routes you can tap “I'm waiting”, and the drivers of matching buses get a spoken count for the stop ahead. They don't see who you are, where you came from or where you're going.</p>
+            <p>Live routes open as verified drivers join. The listed routes have no tracking yet.</p>
             <Go to="/for-drivers" className="more">See how it works for drivers</Go>
           </div>
         </section>
@@ -147,17 +141,17 @@ export default function Landing() {
           </div>
           <div>
             <h2>It works when the signal drops</h2>
-            <p>Routes you've downloaded stay on your phone. If the bus position is old, HopLane says so instead of pretending it's live.</p>
+            <p>The route list stays on your phone after your first visit, so you can plan a trip with no internet.</p>
           </div>
           <div>
-            <h2>Chingchi and shared rickshaw too</h2>
-            <p>Get the stops, changes, walking and estimated fare for shared rides. There's no booking or tracking for these, only directions.</p>
+            <h2>Chingchi too</h2>
+            <p>{chingchi} chingchi routes are in the list. They come from riders, not an operator, so ask the driver before you get on.</p>
           </div>
         </section>
 
         <section className="end">
           <h2>Try a trip now</h2>
-          <p>The sample trip needs no account. You can wait at a stop, board, change buses and arrive, all from your chair.</p>
+          <p>Planning needs no account. Pick two stops and see which buses join them.</p>
           <Go to="/plan" className="cta">Open the planner</Go>
         </section>
       </div>

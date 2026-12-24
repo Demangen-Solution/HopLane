@@ -20,7 +20,7 @@ export default function Drivers() {
         <p>You see how many people are waiting. You don't see their names, numbers or trips.</p>
         <div className="actions">
           <Go to="/account" className="cta">Create an account</Go>
-          <Go to="/plan" className="more">Try the sample trip first</Go>
+          <Go to="/plan" className="more">See the passenger planner</Go>
         </div>
       </section>
     </Site>

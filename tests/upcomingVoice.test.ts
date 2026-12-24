@@ -28,7 +28,7 @@ test("voice requires fresh current shift, distinct fixes, then announces aggrega
   assert.equal(first.phrase, null);
   assert.equal(nextVoice(first.state, c, now + 3000).phrase, null);
   const second = nextVoice(first.state, ctx(now + 10000), now + 10000);
-  assert.match(second.phrase ?? "", /Chandni Chowk par 3 passengers/);
+  assert.match(second.phrase?.ur ?? "", /^Chandni Chowk پر 3 مسافر/);
   assert.equal(
     nextVoice(second.state, ctx(now + 20000), now + 20000).phrase,
     null,
@@ -45,7 +45,7 @@ test("rapid count changes coalesce and announcements are rate limited", () => {
   s = denied.state;
   s = nextVoice(s, ctx(now + 20000, 5), now + 20000).state;
   const updated = nextVoice(s, ctx(now + 30000, 5), now + 30000);
-  assert.match(updated.phrase ?? "", /5 passengers/);
+  assert.match(updated.phrase?.ur ?? "", /5 مسافر/);
 });
 test("stale, parked, uncertain, and changed stop never replay obsolete alert", () => {
   const initial = nextVoice(initialVoice, ctx(now), now).state;
@@ -72,8 +72,8 @@ test("zero count is only announced after a positive count at same stop", () => {
   const spoken = nextVoice(first.state, ctx(now + 10000), now + 10000);
   const zero = nextVoice(spoken.state, ctx(now + 20000, 0), now + 20000);
   assert.match(
-    nextVoice(zero.state, ctx(now + 30000, 0), now + 30000).phrase ?? "",
-    /koi passenger/,
+    nextVoice(zero.state, ctx(now + 30000, 0), now + 30000).phrase?.ur ?? "",
+    /کوئی مسافر/,
   );
 });
 test("a wrong phone clock does not mute alerts; an old server answer stays stale", () => {

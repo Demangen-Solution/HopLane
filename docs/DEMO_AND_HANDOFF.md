@@ -14,24 +14,22 @@ npm run web
 ```
 Open the URL printed by Expo. The production export in dist is static and requires an SPA fallback for client routes. A previous online load is required for offline app-shell caching. Do not use an earlier browser cache as evidence of a new build.
 
-## Demo story (synthetic routes only)
-1. Open the passenger home and choose the voice/text destination flow. Confirm the exact destination; use the manual text fallback when the AI provider is not configured.
-2. Set budget to PKR 150 and arrival time to 60 minutes. Set preference to balanced. Select a two-bus synthetic route.
-3. Start journey; simulate arriving at the stop, then select any matching bus and tap I'm waiting twice. Count remains one.
-4. Open Driver demo. Show the aggregate count, then simulate movement. Disconnect and show last-known data, not live position. Reconnect.
-5. Confirm boarding the chosen bus; waiting clears on both matching vehicles. Simulate drop-off, select the next bus, board, and finish. Demo coins are awarded once; they have no financial value.
-6. Go Home and open Chingchi & shared rickshaw guidance. The default verified mode must show unavailable/empty when no catalogue is connected. Choose Synthetic demo and use the example Lyari Machi Market → Ranchore Line → Lasbela. Show two legs, estimated fare/time, walking, and transfer. No vehicle tracking, waiting or booking.
-7. Show the verified planner, driver and admin UI separately. Without real configuration, each restricted flow fails closed; do not imply a real login or ride is working.
+## Demo story
+1. Open the planner. Choose Tower as the start, then type or say Bahria Town.
+2. Compare the trips. R4, then EV4 has one change at Sohrab Goth. Try a budget, "Lowest fare" and "Buses only".
+3. Start the journey. Tap "I'm on R4", "I got off at Sohrab Goth", "I'm on EV4" and "I've arrived". The rider moves the trip along; nothing is tracked. It survives a restart and works offline.
+4. Open Rickshaw and search a place, in Urdu if you like, to see the chingchi routes that pass it.
+5. Show the live planner, driver and admin screens separately. Tracking and waiting counts need a published route, a signed-in driver and a phone.
 
-## Real service configuration (not part of synthetic demonstration)
+## Real service configuration
 - A dedicated Supabase development project, migrations applied in order, public URL and public anon/publishable key configured via EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY. Never paste service role keys into the Expo bundle.
 - Server secrets for voice intent/transcription: AI_PROVIDER=openai (default), OPENAI_API_KEY, OPENAI_INTENT_MODEL and OPENAI_AUDIO_MODEL; OpenRouter or Gemini optional. For OpenRouter set server-only AI_PROVIDER=openrouter, OPENROUTER_API_KEY, OPENROUTER_INTENT_MODEL (explicit structured-output model slug) and OPENROUTER_AUDIO_MODEL (explicit STT slug accepting M4A). No automatic model choice or fallback to a different AI service. Set spending limit and verify provider compatibility before live use. Audio requires explicit send consent. No audio/voice verification until actual devices and endpoints are tested.
-- Licensed or operator-verified route stops, schedules, fares and shared routes, verified before real journeys. No claim of actual Karachi routes from the synthetic fixture.
+- Licensed or operator-verified route stops, schedules, fares and shared routes, verified before real journeys.
 - Android SDK/development build, actual phones, location permissions, active shift tests, network loss/reconnect and lock-screen GPS verification. Native project generation alone does not produce an installable APK.
 - Confirm organizer submission deadline and AI/prebuilt-code rules before submitting. Do not upload secrets, personal recordings, or production passenger data.
 
 ## Pitch
-“Manzil bolo, raasta hum batayenge.” Show one complete bus journey with a transfer and a waiting count that clears when boarding, then a Chingchi guidance example. The differentiator is a journey assistant adapted to public transport, not a fake live bus map. Future ride-hailing partnership and coin redemption are explicitly future work.
+“Manzil bolo, raasta hum batayenge.” Show one complete bus journey with a change, then the chingchi routes. The differentiator is a journey assistant adapted to public transport, not a fake live bus map. Future ride-hailing partnership and coin redemption are explicitly future work.
 
 ## Android APK build option
 The manual GitHub Actions workflow builds a release-like, test-signed APK with its JavaScript bundle embedded, rather than a debug APK that normally needs Metro. The workflow checks that the APK contains the bundle and that its signature verifies before uploading the artifact. It is manual; check available Actions minutes before dispatch. Optional development mode requires repository variables HOPLANE_DEV_SUPABASE_URL and HOPLANE_DEV_SUPABASE_PUBLISHABLE_KEY, or the same two values typed when starting the workflow (publishable client values only, never service role or AI keys). With Android Studio/SDK and JDK installed, run `npx expo prebuild --platform android`, then `./gradlew assembleRelease` (or `gradlew.bat assembleRelease` on Windows) in android. Expo's default generated test signing is not suitable for production release. This workflow is not a physical device test. Install the exact artifact with Metro stopped and USB disconnected; test locked-screen location and audio on real hardware before claiming mobile reliability.

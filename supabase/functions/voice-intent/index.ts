@@ -14,6 +14,8 @@ Deno.serve(
     openaiModel: get("OPENAI_INTENT_MODEL"),
     openrouterKey: get("OPENROUTER_API_KEY"),
     openrouterModel: get("OPENROUTER_INTENT_MODEL"),
+    groqKey: get("GROQ_API_KEY"),
+    groqModel: get("GROQ_INTENT_MODEL") || "openai/gpt-oss-120b",
     geminiKey: get("GEMINI_API_KEY"),
     geminiModel: get("GEMINI_MODEL"),
     allowedOrigins: get("VOICE_ALLOWED_ORIGINS")

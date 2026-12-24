@@ -269,7 +269,7 @@ try {
     await phone.home();
     assert.equal(await phone.button("Admin operations").count(), 0);
     assert.equal(await phone.button("Verified driver panel").count(), 0);
-    await phone.button("Verified public transport planner").click();
+    await phone.button("Live routes with bus tracking").click();
     await phone.see("Plan a verified bus trip");
   });
   await check("passenger: resume with no active trip explains itself", async () => {
@@ -314,7 +314,7 @@ try {
     await other.login("rider@example.test");
     await other.see("Verified account role: passenger");
     await other.home();
-    await other.button("Verified public transport planner").click();
+    await other.button("Live routes with bus tracking").click();
     await plan(other);
     await other.button(/^Option 1/, false).click();
     backend.outage.set("start_transit_trip", "abort");
@@ -334,7 +334,7 @@ try {
     await trip.login("rider@example.test");
     await trip.see("Verified account role: passenger");
     await trip.home();
-    await trip.button("Verified public transport planner").click();
+    await trip.button("Live routes with bus tracking").click();
     await plan(trip);
     await trip.see(/Option 1 · \d+ min \(estimated\) · PKR 50 \(estimated\)/);
     await trip.shot("planner-mobile");
@@ -467,7 +467,7 @@ try {
     await off.login("rider@example.test");
     await off.see("Verified account role: passenger");
     await off.home();
-    await off.button("Verified public transport planner").click();
+    await off.button("Live routes with bus tracking").click();
     await plan(off);
     await off.see(/Option 1/);
     backend.outage.set("get_route_catalogue", "abort");
@@ -487,7 +487,7 @@ try {
       await skewed.login("skew@example.test");
       await skewed.see("Verified account role: passenger");
       await skewed.home();
-      await skewed.button("Verified public transport planner").click();
+      await skewed.button("Live routes with bus tracking").click();
       await plan(skewed);
       await skewed.button(/^Option 1/, false).click();
       await skewed.button("Confirm and start trip").click();
@@ -559,7 +559,7 @@ try {
     await phone.button("Sign out").click();
     await phone.see("Signed out.");
     await phone.home();
-    await phone.button("Verified public transport planner").click();
+    await phone.button("Live routes with bus tracking").click();
     await phone.see("Sign in with a verified profile to plan a trip.");
   });
   await check("account: the only admin cannot delete themselves", async () => {

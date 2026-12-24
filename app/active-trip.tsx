@@ -73,8 +73,7 @@ export default function ActiveTrip() {
       <Shell>
         <Text style={ui.title}>Live service not configured</Text>
         <Text style={ui.note}>
-          No live trip or bus data is available without a connected backend. The
-          local simulation remains separate.
+          No live trip or bus data is available without a connected backend.
         </Text>
         <Link href="/plan" style={ui.link}>Open planner</Link>
       </Shell>
@@ -343,7 +342,7 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
         )}
       </View>
       {!context && (
-        <Text>Loading owned trip. No demo data will be substituted.</Text>
+        <Text>Loading your trip…</Text>
       )}
       {context && (
         <>

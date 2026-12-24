@@ -5,7 +5,6 @@ import { Stack, usePathname } from "expo-router";
 import AppTabs, { activeTab } from "../src/ui/AppTabs";
 import InstallBanner from "../src/ui/InstallBanner";
 import { color, fontFiles } from "../src/ui/theme";
-import { DemoSessionProvider } from "../src/demo/session";
 import { AuthProvider, useAuth } from "../src/auth/AuthProvider";
 import { parsePublicConfig } from "../src/auth/validation";
 import {
@@ -41,12 +40,12 @@ function TrackingAuthBridge() {
 }
 const web = Platform.OS === "web";
 const titles = {
-  index: "HopLane: Karachi bus trips by fare and time",
+  index: "HopLane: Karachi bus trips by fare and changes",
   "for-drivers": "HopLane for bus drivers",
   about: "About HopLane",
   plan: "Plan a trip | HopLane",
   trip: "Your trip | HopLane",
-  driver: "Driver demo | HopLane",
+  driver: "Driver shift | HopLane",
   account: "Your account | HopLane",
   "passenger-planner": "Live routes | HopLane",
   "active-trip": "Your live trip | HopLane",
@@ -82,9 +81,7 @@ export default function Layout() {
   return (
     <AuthProvider>
       <TrackingAuthBridge />
-      <DemoSessionProvider>
-        <Frame />
-      </DemoSessionProvider>
+      <Frame />
     </AuthProvider>
   );
 }

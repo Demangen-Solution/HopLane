@@ -1,10 +1,9 @@
 # Chingchi / Shared auto-rickshaw guidance
-The dedicated route screen defaults to **Verified routes**, an exact-place
+The Rickshaw screen lists 74 chingchi routes from riders' lists, marked unconfirmed
+([sources](../data/routes/SOURCES.md)). Below them, **Checked guidance** is an exact-place
 search using Supabase RPC `find_shared_guidance`. No configuration, empty
 catalogue, invalid data, expired source, or unavailable backend returns no real
-directions. The separate **Synthetic demo** tab uses the user's suggested
-neighbourhoods only as example names. Its stops, route, fares and durations are
-fictional and cannot be used for travel.
+directions.
 
 Migration 012 creates a static curated guidance catalogue and limits writes to
 admin-only publish/unpublish procedures. The administrator must obtain evidence
@@ -23,8 +22,7 @@ a full admin screen in this branch.
 
 The route UI is only a static itinerary and manual step progression.
 It does not read passenger GPS, request Smart Stops, write trips, offer rewards,
-contact drivers, track vehicles, or book rides. No actual route data,
-permissions, external account/backend access, or paid sources were obtained.
+contact drivers, track vehicles, or book rides. 
 
 Run unit tests with `node --experimental-strip-types --test tests/shared*.test.ts`.
 The database regression runs with the standard CI suite: `cd supabase/tests`, `npm ci`, then `npm test`. The exact shared-guidance regression is `shared-guidance.check.mjs`.

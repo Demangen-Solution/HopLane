@@ -3,7 +3,7 @@
 
 HopLane is a Karachi-focused, voice-assisted, offline-first public transport journey planner. It helps passengers plan from a confirmed origin to a destination, compare budget and time, navigate bus transfers, and tell an approaching verified bus when they are waiting. Shared Chingchi and auto-rickshaw guidance is a distinct mode for static stops, transfers, estimated fares and walking, without booking, waiting signals, or vehicle tracking.
 
-## Run the local demonstration
+## Run it locally
 ```bash
 npm ci
 npm run test
@@ -13,7 +13,10 @@ npm run web
 ```
 The Expo app shares web and native React Native code. Android development builds require the native SDK and device verification. A previous online load is required for the web offline shell.
 
-**The sample journeys are explicitly synthetic.** Do not use them for actual Karachi travel. Actual routes, stops, schedules and fares require operator-confirmed data and a configured Supabase project. The verified catalogue refuses incomplete or expired data. Bike/car booking, partner redemption and monetization are future roadmap items.
+## Karachi routes
+The planner holds 201 real routes: 17 Peoples Bus routes, the Green and Orange metro lines, and 108 local bus and 74 chingchi routes from riders' lists, which the app marks as unconfirmed. It gives stop names, changes and reported fare ranges. Operators don't publish times or exact boarding points, so it gives none. [Sources and terms](data/routes/SOURCES.md).
+
+Bus tracking and "I'm waiting" are a separate, checked catalogue in Supabase, which an admin fills and publishes. It refuses incomplete or expired data. Bike/car booking, partner redemption and monetization are future roadmap items.
 
 ## Website and app
 On the web, `/` is the landing page, with `/for-drivers` and `/about` beside it (`src/landing/`). The planner is at `/plan`. The installed Android app has no website pages and opens on the planner. Colours, type and shared pieces live in `src/ui/`.

@@ -51,7 +51,7 @@ test("OpenAI multipart transcriptions uses M4A container, only authorized and co
     providers++;assert.equal(String(url),"https://api.openai.com/v1/audio/transcriptions");assert.equal(init?.redirect,"error");
     const form=init?.body as FormData;assert(form instanceof FormData);
     assert.equal(form.get("model"),config.openaiModel);assert.equal(form.get("response_format"),"json");
-    assert.deepEqual([...form.keys()].sort(),["file","model","response_format"]);
+    assert.deepEqual([...form.keys()].sort(),["file","language","model","response_format"]);assert.equal(form.get("language"),"ur");
     const file=form.get("file") as File;assert.equal(file.name,"recording.m4a");assert.equal(file.type,"audio/mp4");
     const contents=new Uint8Array(await file.arrayBuffer());assert.equal(new TextDecoder().decode(contents.subarray(4,8)),"ftyp");
     assert.equal(new Headers(init?.headers).get("Authorization"),"Bearer mock-secret");

@@ -55,7 +55,7 @@ export function Site({ page, children, scroller }: { page: Path; children: React
             <Go to="/for-drivers">For drivers</Go>
             <Go to="/about">About HopLane</Go>
           </nav>
-          <p>Made in Karachi. The sample routes on this site are not real bus routes, so please don't travel by them.</p>
+          <p>Made in Karachi. Routes marked unconfirmed come from riders' lists, so ask the conductor before you board.</p>
         </div>
       </footer>
     </div>

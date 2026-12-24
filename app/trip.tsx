@@ -5,43 +5,12 @@ import { Text } from "../src/ui/text";
 import Page from "../src/ui/Page";
 import { ui } from "../src/ui/styles";
 import { color, font } from "../src/ui/theme";
-import { useDemoSession } from "../src/demo/session";
-import JourneyMap from "../src/components/JourneyMap";
-import { demoStops } from "../src/demo/fixtures";
-function Button({
-  label,
-  onPress,
-  secondary = false,
-}: {
-  label: string;
-  onPress: () => void;
-  secondary?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={[ui.button, secondary && ui.secondary]}
-    >
-      <Text style={secondary ? ui.secondaryText : ui.buttonText}>{label}</Text>
-    </Pressable>
-  );
-}
-export default function Trip() {
-  const a = useDemoSession();
-  const { model: m } = a;
-  const j = m.journey,
-    step = j?.steps[j.index];
-  const busLeg = j && m.chosen?.plan.legs[j.index];
-  const board =
-    busLeg?.kind === "bus"
-      ? demoStops.find((s) => s.id === busLeg.board)
-      : null;
-  const alight =
-    busLeg?.kind === "bus"
-      ? demoStops.find((s) => s.id === busLeg.alight)
-      : null;
-  if (!m.chosen || !j)
+import { fareText } from "../src/routes/planTrips";
+import { board, cancel, getOff } from "../src/routes/trip";
+import { setTrip, useTrip } from "../src/routes/tripStore";
+export default function TripScreen() {
+  const trip = useTrip();
+  if (!trip)
     return (
       <View style={s.empty}>
         <Text style={ui.title}>No selected journey</Text>
@@ -49,155 +18,86 @@ export default function Trip() {
         <Link href="/plan" style={ui.link}>Return to planner</Link>
       </View>
     );
+  const { rides, fare } = trip.plan;
+  const ride = rides[trip.ride];
+  const last = trip.ride === rides.length - 1;
+  const steps = rides.flatMap((r, i) => [
+    { label: `Get on ${r.code} at ${r.from}`, done: i < trip.ride || (i === trip.ride && trip.aboard) || trip.status === "arrived" },
+    { label: `Get off at ${r.to}`, done: i < trip.ride || trip.status === "arrived" },
+  ]);
+  const now = trip.status === "active" ? steps.findIndex((step) => !step.done) : -1;
   return (
     <Page
       header={
         <>
-          <Link href="/plan" replace style={s.back}>
-            ‹ Plan a journey
-          </Link>
-          <Text accessibilityRole="header" style={ui.heading}>
-            Your journey
-          </Text>
-          <Text>
-            To {m.chosen.destination} · local simulation only
-          </Text>
+          <Link href="/plan" replace style={s.back}>‹ Plan a journey</Link>
+          <Text accessibilityRole="header" style={ui.heading}>Your journey</Text>
+          <Text>{rides[0].from} to {rides[rides.length - 1].to}</Text>
         </>
       }
     >
-      <View style={s.banner}>
-        <Text style={s.badge}>
-          {m.online ? "SIMULATED ONLINE" : "SIMULATED OFFLINE"}
-        </Text>
-        <Text style={ui.title}>
-          Rs {m.chosen.plan.farePkr} • {m.chosen.plan.minutes} min estimated
-        </Text>
-        <Text style={ui.note}>
-          Demo coordinates, not real travel directions.
-        </Text>
-      </View>
+      {trip.status === "active" && (
+        <View style={ui.panel}>
+          <Text style={ui.note}>{trip.aboard ? "On board" : "Next bus"}</Text>
+          <Text style={ui.heading}>{ride.code}</Text>
+          <Text style={ui.title}>{ride.kind} towards {ride.towards}</Text>
+          <Text>
+            {trip.aboard
+              ? `Get off at ${ride.to}. That is ${ride.stops.length - 1} ${ride.stops.length === 2 ? "stop" : "stops"} after ${ride.from}.`
+              : `Wait at ${ride.from}. Ask the conductor whether it goes to ${ride.to}.`}
+          </Text>
+          {(!ride.official || ride.note) && (
+            <Text style={s.unconfirmed}>
+              {[!ride.official && "Unconfirmed route.", ride.note].filter(Boolean).join(" ")}
+            </Text>
+          )}
+          <Pressable accessibilityRole="button" onPress={() => setTrip(trip.aboard ? getOff(trip) : board(trip))} style={ui.button}>
+            <Text style={ui.buttonText}>
+              {!trip.aboard ? `I'm on ${ride.code}` : last ? "I've arrived" : `I got off at ${ride.to}`}
+            </Text>
+          </Pressable>
+          <Text style={ui.note}>You move this trip along yourself. HopLane isn't tracking you or the bus.</Text>
+        </View>
+      )}
+      {trip.status === "arrived" && (
+        <View style={ui.panel}>
+          <Text style={ui.heading}>You arrived ✓</Text>
+          <Link href="/plan" replace style={ui.link}>Plan another trip</Link>
+        </View>
+      )}
+      {trip.status === "cancelled" && (
+        <View style={ui.panel}>
+          <Text style={ui.title}>Journey cancelled.</Text>
+          <Link href="/plan" replace style={ui.link}>Plan another trip</Link>
+        </View>
+      )}
       <View style={ui.panel}>
-        <Text style={ui.title}>Journey progress</Text>
+        <Text style={ui.title}>All steps, {fareText(fare)}</Text>
         <View>
-          {j.steps.map((st, i) => (
-            <View key={st.id} style={s.step}>
+          {steps.map((step, i) => (
+            <View key={step.label} style={s.step}>
               <View style={s.rail}>
-                <View
-                  style={[
-                    s.dot,
-                    i < j.index && s.dotDone,
-                    i === j.index && s.dotNow,
-                  ]}
-                />
-                {i < j.steps.length - 1 && (
-                  <View style={[s.line, i < j.index && s.lineDone]} />
-                )}
+                <View style={[s.dot, step.done && s.dotDone, i === now && s.dotNow]} />
+                {i < steps.length - 1 && <View style={[s.line, step.done && s.lineDone]} />}
               </View>
               <View style={s.stepText}>
-                <Text style={i <= j.index ? ui.title : s.later}>{st.label}</Text>
-                <Text style={ui.note}>
-                  {i < j.index
-                    ? "Complete"
-                    : i === j.index
-                      ? "Current step"
-                      : "Upcoming"}
-                </Text>
+                <Text style={step.done || i === now ? ui.title : s.later}>{step.label}</Text>
+                <Text style={ui.note}>{step.done ? "Done" : i === now ? "Now" : "Later"}</Text>
               </View>
             </View>
           ))}
         </View>
       </View>
-      {j.status === "active" && step && (
-        <View style={ui.panel}>
-          <Text style={ui.title}>
-            {step.kind === "walk" ? "Walking guidance" : "Bus stop"}
-          </Text>
-          {step.kind === "walk" ? (
-            <>
-              <Text style={ui.title}>{step.label}</Text>
-              <Button label="Simulate GPS arrival" onPress={a.advanceGps} />
-            </>
-          ) : (
-            <>
-              <Text style={ui.title}>{step.label}</Text>
-              {board && alight && (
-                <JourneyMap
-                  from={board}
-                  to={alight}
-                  progress={m.distanceAlong / 2500}
-                  online={m.online}
-                />
-              )}
-              <Text style={ui.note}>
-                {m.online
-                  ? `Estimated ${a.eta.estimatedMinutes ?? "—"} min · demo GPS`
-                  : `Last known bus position · ${new Date(m.lastUpdate).toLocaleTimeString()} · not live`}
-              </Text>
-              <Text style={ui.note}>
-                Bus 1 waiting: {a.waitingCount} · Bus 2 waiting:{" "}
-                {a.waitingCountOther}
-              </Text>
-              {!j.boarded ? (
-                <>
-                  <Button
-                    label="I'm waiting — any bus"
-                    onPress={() => a.wait(false)}
-                  />
-                  <Button
-                    label="I'm waiting — bus 1"
-                    onPress={() => a.wait(true)}
-                    secondary
-                  />
-                  <Button
-                    label="I'm on board — bus 1"
-                    onPress={() => a.board("1")}
-                  />
-                  <Button
-                    label="I'm on board — bus 2"
-                    onPress={() => a.board("2")}
-                    secondary
-                  />
-                </>
-              ) : (
-                <Button
-                  label="Simulate GPS at drop-off"
-                  onPress={a.advanceGps}
-                />
-              )}
-              <Link href="/driver" asChild>
-                <Pressable style={StyleSheet.flatten([ui.button, ui.secondary])}>
-                  <Text style={ui.secondaryText}>Open demo driver panel →</Text>
-                </Pressable>
-              </Link>
-            </>
-          )}
-          <Button
-            label={m.online ? "Simulate connection loss" : "Reconnect"}
-            onPress={() => a.setOnline(!m.online)}
-            secondary
-          />
-          <Button label="Cancel journey" onPress={a.cancel} secondary />
-        </View>
-      )}
-      {j.status === "completed" && (
-        <View style={ui.panel}>
-          <Text style={ui.heading}>You arrived ✓</Text>
-          <Text style={ui.title}>Reward wallet: {a.balance} demo coins</Text>
-          <Text style={ui.note}>
-            Real ride redemption coming soon; no cash value.
-          </Text>
-        </View>
-      )}
-      {j.status === "cancelled" && (
-        <Text style={ui.title}>Journey cancelled.</Text>
-      )}
-      {a.walletSaveNotice !== "" && (
-        <Text style={s.notice}>{a.walletSaveNotice}</Text>
-      )}
-      {m.notice !== "" && (
-        <Text accessibilityLiveRegion="polite" style={s.notice}>
-          {m.notice}
-        </Text>
+      <View style={ui.panel}>
+        <Text style={ui.title}>Stops on {ride.code}</Text>
+        {ride.stops.map((stop, i) => (
+          <Text key={i} style={i === 0 || i === ride.stops.length - 1 ? ui.title : undefined}>{stop}</Text>
+        ))}
+      </View>
+      {trip.status === "active" && (
+        <Pressable accessibilityRole="button" onPress={() => setTrip(cancel(trip))} style={[ui.button, ui.secondary]}>
+          <Text style={ui.secondaryText}>Cancel journey</Text>
+        </Pressable>
       )}
     </Page>
   );
@@ -205,8 +105,7 @@ export default function Trip() {
 const s = StyleSheet.create({
   empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 6, padding: 24, backgroundColor: color.sheet },
   back: { color: color.ink, fontFamily: font.bold, fontSize: 15, paddingVertical: 6 },
-  banner: { backgroundColor: color.greenTint, borderRadius: 14, padding: 18, gap: 4 },
-  badge: { fontSize: 13, fontWeight: "700", color: color.green },
+  unconfirmed: { fontSize: 14, lineHeight: 21, color: "#5A3F00", fontWeight: "700" },
   step: { flexDirection: "row", gap: 14 },
   rail: { width: 20, alignItems: "center" },
   dot: { width: 20, height: 20, borderRadius: 10, marginTop: 2, borderWidth: 4, borderColor: color.line, backgroundColor: color.white },
@@ -216,5 +115,4 @@ const s = StyleSheet.create({
   lineDone: { backgroundColor: color.green },
   stepText: { flex: 1, paddingBottom: 14 },
   later: { fontSize: 17, lineHeight: 24, color: color.muted },
-  notice: { fontWeight: "700", lineHeight: 22 },
 });

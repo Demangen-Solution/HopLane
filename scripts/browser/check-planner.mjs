@@ -1,4 +1,4 @@
-// Demo-only screens: invalid input, empty states, cancel, wallet and layout.
+// The planner on the real route lists, as a rider without an account uses it.
 // Uses the normal no-config export: npm run build:web
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -31,11 +31,13 @@ async function run(width) {
   const button = (name, exact = true) => page.getByRole("button", { name, exact });
   const see = (value) => page.getByText(value).filter({ visible: true }).first().waitFor();
   const field = (label) => page.getByLabel(label, { exact: true }).filter({ visible: true });
-  const choose = async () => {
-    await field("Destination").fill("Landhi landmark");
-    await button("Confirm destination").click();
-    await button("Find my journey").click();
-    await button(/Demo Bus/, false).first().click();
+  const pick = async (label, text, stop) => {
+    await field(label).fill(text);
+    await page.getByRole("button", { name: new RegExp(`^${stop.replace(/[()]/g, "\\$&")}(?![\\w ]*[a-z] )`) }).filter({ visible: true }).first().click();
+    assert.equal(await field(label).inputValue(), stop);
+  };
+  const plan = async (code) => {
+    await button(new RegExp(`^${code}`), false).first().click();
     await button("Start journey").click();
     await page.getByRole("heading", { name: "Your journey" }).waitFor();
   };
@@ -43,45 +45,62 @@ async function run(width) {
   await page.goto(base + "/");
   await field("Where are you going?").fill("Saddar");
   await button("Find my bus").click();
-  await button("Confirm destination").waitFor();
+  await page.waitForURL(/\/plan/);
   assert.equal(await field("Destination").inputValue(), "Saddar", "the website hands its destination to the planner");
 
   await page.goto(base + "/plan");
-  await field("Destination").fill("   ");
-  assert.equal(await button("Confirm destination").count(), 0, "blank destination cannot be confirmed");
-  await field("Destination").fill("Landhi");
-  await button("Confirm destination").click();
-  for (const [budget, minutes] of [["-1", "60"], ["", "60"], ["abc", "60"], ["150", "0"]]) {
-    await field("Budget").fill(budget);
-    await field("Minutes available").fill(minutes);
-    await see("Enter a non-negative budget and a positive travel time.");
-    assert(await button("Find my journey").isDisabled());
+  await field("Destination").fill("Qwxz");
+  await see("No listed stop sounds like this. Try a bigger place nearby.");
+  await pick("From stop", "tower", "Tower");
+  await pick("Destination", "tower", "Tower");
+  await see("Choose two different stops.");
+  assert.equal(await button("Start journey").count(), 0);
+  // Urdu words, as the microphone would deliver them.
+  await pick("Destination", "مجھے نارتھ کراچی جانا ہے", "North Karachi");
+  await button(/^R4/, false).first().waitFor();
+  await see("Rs 80 to 120");
+  for (const bad of ["abc", "-1"]) {
+    await field("Budget").fill(bad);
+    await see("Enter the budget as a number, or leave it empty.");
   }
-  await field("Budget").fill("150");
-  await field("Minutes available").fill("60");
-  for (const preference of ["cheapest", "fastest", "balanced"]) await button(preference).click();
-  await button("Find my journey").click();
-  assert.equal(await page.getByText("Coming soon", { exact: true }).count(), 2, "bike and car stay unavailable");
-  await field("Destination").fill("Changed");
-  assert.equal(await page.getByText(/Choose your transport/).count(), 0, "editing clears old options");
+  await field("Budget").fill("10");
+  await button("Buses only").click();
+  await see(/No listed route fits these choices/);
+  await field("Budget").fill("");
+  for (const order of ["Fewest stops", "Lowest fare", "Fewest changes"]) await button(order).click();
+  await button("Buses and chingchi").click();
   for (const hear of await page.getByRole("button", { name: /Hear/ }).all()) await hear.click();
+  await button("Voice assistant", false).click();
+  await see("Sign in to use AI voice, or type your destination.");
 
-  await choose();
-  await button("Simulate connection loss").click();
-  await see("SIMULATED OFFLINE");
-  await button("Reconnect").click();
-  await see("SIMULATED ONLINE");
+  await pick("Destination", "bahria town", "Bahria Town");
+  await plan("R4, then EV4");
+  await see("Tower to Bahria Town");
+  await button("I'm on R4").click();
+  await page.reload();
+  await see(/Get off at Sohrab Goth\. That is/);
+  await button("I got off at Sohrab Goth").click();
+  await button("I'm on EV4").click();
+  await button("I've arrived").click();
+  await see("You arrived ✓");
+
+  await page.goto(base + "/plan");
+  await pick("From stop", "saddar", "Saddar");
+  await pick("Destination", "sohrab goth", "Sohrab Goth");
+  await see("Unconfirmed route");
+  await plan("4-L");
+  await see(/Unconfirmed route/);
   await button("Cancel journey").click();
   await see("Journey cancelled.");
-  assert.equal(await button("Simulate GPS arrival").count(), 0, "cancelled trip has no actions");
+  assert.equal(await button(/I'm on/, false).count(), 0, "cancelled trip has no actions");
 
-  await page.goto(base + "/trip");
-  await see("No selected journey");
   await page.goto(base + "/driver");
-  await see("No upcoming bus leg");
-  assert(await button("Simulate vehicle moving").isDisabled());
-  await button("‹ Passenger journey").click();
-  await see("No selected journey");
+  await page.waitForURL(/verified-driver/);
+  for (const route of ["/plan", "/trip", "/shared-transport", "/account", "/active-trip"]) {
+    await page.goto(base + route);
+    await page.waitForFunction(() => document.body.innerText.trim().length > 10);
+    assert(!/\bdemo\b|simulat|synthetic|sample/i.test(await page.evaluate(() => document.body.innerText)), `${route} still reads like a demo`);
+  }
 
   for (const route of ["/", "/plan", "/for-drivers", "/about", "/trip", "/driver", "/shared-transport", "/passenger-planner", "/active-trip", "/verified-driver", "/admin", "/account", "/family", "/missing"]) {
     await page.goto(base + route);
@@ -93,7 +112,7 @@ async function run(width) {
   await see("Where are you going?");
   assert.deepEqual(errors, []);
   await context.close();
-  console.log(`PASS demo screens at ${width}px: invalid input, empty states, cancel, offline toggle, no overflow on 14 addresses, not-found page, no page errors`);
+  console.log(`PASS planner at ${width}px: real routes, Urdu search, budget, changes, trip kept after reload, cancel, no demo wording, no overflow on 14 addresses, no page errors`);
 }
 try {
   await Promise.all([360, 1440].map(run));

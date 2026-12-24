@@ -30,7 +30,7 @@ export async function requestVoiceIntent(
       Authorization: "Bearer " + config.userAccessToken,
     },
     body: JSON.stringify({ transcript: clean }),
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(30000),
     redirect: "error",
   });
   if (!res.ok)
