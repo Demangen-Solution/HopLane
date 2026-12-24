@@ -9,6 +9,7 @@ Server functions authenticate with Supabase Auth, apply bounded input and per-is
 Set these in your own Supabase project Edge Function secrets (not Expo public variables, source files, or chat):
 
 - `AI_PROVIDER=openai` (default). Set `OPENAI_API_KEY`, `OPENAI_INTENT_MODEL` (an available model supporting Responses API Structured Outputs), and `OPENAI_AUDIO_MODEL` (an available file-transcription model).
+- Optional alternative: explicitly set `AI_PROVIDER=openrouter`, `OPENROUTER_API_KEY`, `OPENROUTER_INTENT_MODEL` (explicit structured-output model), and `OPENROUTER_AUDIO_MODEL` (explicit compatible M4A transcription model). Check model availability, spend limits and retention settings. Never use an automatic model slug.
 - Optional alternative: explicitly set `AI_PROVIDER=gemini` and `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_AUDIO_MODEL`. Never fall back to an unconfigured or differently selected provider.
 - `VOICE_ALLOWED_ORIGINS`: comma-separated exact web origins for the text intent function. Supabase provides `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
 
