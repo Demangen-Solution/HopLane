@@ -1,7 +1,7 @@
 {
   "name": "hoplane",
   "version": "1.0.0",
-  "main": "expo-router/entry",
+  "main": "entry.js",
   "dependencies": {
     "@expo/metro-runtime": "~58.0.19",
     "@maplibre/maplibre-react-native": "^11.5.2",
