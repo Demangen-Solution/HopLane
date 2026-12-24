@@ -1,14 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
-import {
-  AppState,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { AppState, Platform, Pressable, View } from "react-native";
+import { Text } from "../src/ui/text";
+import Page from "../src/ui/Page";
+import { ui } from "../src/ui/styles";
 import { supabase } from "../src/auth/client";
 import { readFamily } from "../src/family/api";
 import type { FamilySnapshot } from "../src/family/share";
@@ -105,16 +100,20 @@ export default function FamilyViewer() {
   }, [active, token, load]);
   const freshResponse = active && checked !== null && now - checked <= 16000;
   return (
-    <ScrollView contentContainerStyle={s.screen}>
-      <View style={s.card}>
-        <Text accessibilityRole="header" style={s.heading}>
-          Private trip progress
-        </Text>
-        <Text style={s.note}>
-          Read-only view. This page does not request your location or reveal
-          identities. Keep the original link private; close the page when
-          finished.
-        </Text>
+    <Page
+      header={
+        <>
+          <Text accessibilityRole="header" style={ui.heading}>
+            Private trip progress
+          </Text>
+          <Text>
+            You can only view this trip. This page doesn't ask for your location
+            or show who anyone is. Keep the link private.
+          </Text>
+        </>
+      }
+    >
+      <View style={ui.panel}>
         {Platform.OS !== "web" ? (
           <Text>Open the original private link in a web browser.</Text>
         ) : !supabase ? (
@@ -132,17 +131,17 @@ export default function FamilyViewer() {
           </Text>
         ) : (
           <>
-            <Text style={s.title}>Trip in progress</Text>
+            <Text style={ui.title}>Trip in progress</Text>
             <Text>
               {snapshot.completedLegs} of {snapshot.totalLegs} journey steps
               complete
             </Text>
-            <Text style={s.note}>
+            <Text style={ui.note}>
               Checked at {new Date(checked!).toLocaleTimeString()}
             </Text>
             {snapshot.location ? (
               <>
-                <Text style={s.title}>
+                <Text style={ui.title}>
                   {snapshot.location.fresh &&
                   now - snapshot.location.observedAt <= 60000
                     ? "Recent shared passenger location"
@@ -152,7 +151,7 @@ export default function FamilyViewer() {
                   {snapshot.location.lat.toFixed(5)},{" "}
                   {snapshot.location.lon.toFixed(5)}
                 </Text>
-                <Text style={s.note}>
+                <Text style={ui.note}>
                   Observed at{" "}
                   {new Date(snapshot.location.observedAt).toLocaleTimeString()}{" "}
                   ·{" "}
@@ -174,29 +173,12 @@ export default function FamilyViewer() {
           <Pressable
             accessibilityRole="button"
             onPress={() => void load()}
-            style={s.button}
+            style={ui.button}
           >
-            <Text style={s.buttonText}>Refresh trip</Text>
+            <Text style={ui.buttonText}>Refresh trip</Text>
           </Pressable>
         )}
       </View>
-    </ScrollView>
+    </Page>
   );
 }
-const s = StyleSheet.create({
-  screen: { backgroundColor: "#F3F7F2", padding: 20, minHeight: "100%" },
-  card: {
-    backgroundColor: "#fff",
-    padding: 18,
-    borderRadius: 12,
-    gap: 12,
-    maxWidth: 640,
-    width: "100%",
-    alignSelf: "center",
-  },
-  heading: { color: "#15332D", fontSize: 25, fontWeight: "700" },
-  title: { color: "#15332D", fontSize: 18, fontWeight: "600" },
-  note: { color: "#526C63" },
-  button: { backgroundColor: "#006B51", padding: 13, borderRadius: 8 },
-  buttonText: { color: "#fff", textAlign: "center" },
-});

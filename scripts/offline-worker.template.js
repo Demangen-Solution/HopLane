@@ -5,7 +5,7 @@ const ASSETS = __SHELL_ASSETS__;
 const ASSET_PATHS = new Set(ASSETS);
 // Explicit SPA shell navigation paths, including planned account/admin screens.
 // Never intercept an unknown endpoint (notably /api).
-const ROUTES = new Set(['/', '/index.html', '/trip', '/driver', '/account', '/admin', '/verified-driver', '/family', '/active-trip', '/passenger-planner', '/shared-transport']);
+const ROUTES = new Set(['/', '/index.html', '/trip', '/driver', '/account', '/admin', '/verified-driver', '/family', '/active-trip', '/passenger-planner', '/shared-transport', '/plan', '/about', '/for-drivers']);
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

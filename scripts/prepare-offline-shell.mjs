@@ -35,7 +35,7 @@ export async function generateOfflineShell(dist, registration) {
     for (const url of await listBuiltFiles(dist, prefix)) urls.add(url);
   }
   // Only explicitly named map worker files and favicon, not map tiles/remote URLs.
-  for (const url of ['/favicon.ico', '/maplibre/maplibre-gl-worker.mjs', '/maplibre/maplibre-gl-shared.mjs']) {
+  for (const url of ['/favicon.ico', '/maplibre/maplibre-gl-worker.mjs', '/maplibre/maplibre-gl-shared.mjs', '/brand/tape.svg', '/brand/app.webmanifest', '/brand/icon-192.png']) {
     try {
       if ((await lstat(path.join(dist, url.slice(1)))).isFile()) urls.add(url);
     } catch (error) {

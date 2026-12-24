@@ -41,6 +41,12 @@ async function run(width) {
   };
 
   await page.goto(base + "/");
+  await field("Where are you going?").fill("Saddar");
+  await button("Find my bus").click();
+  await button("Confirm destination").waitFor();
+  assert.equal(await field("Destination").inputValue(), "Saddar", "the website hands its destination to the planner");
+
+  await page.goto(base + "/plan");
   await field("Destination").fill("   ");
   assert.equal(await button("Confirm destination").count(), 0, "blank destination cannot be confirmed");
   await field("Destination").fill("Landhi");
@@ -77,7 +83,7 @@ async function run(width) {
   await button("‹ Passenger journey").click();
   await see("No selected journey");
 
-  for (const route of ["/", "/trip", "/driver", "/shared-transport", "/passenger-planner", "/active-trip", "/verified-driver", "/admin", "/account", "/family", "/missing"]) {
+  for (const route of ["/", "/plan", "/for-drivers", "/about", "/trip", "/driver", "/shared-transport", "/passenger-planner", "/active-trip", "/verified-driver", "/admin", "/account", "/family", "/missing"]) {
     await page.goto(base + route);
     await page.waitForFunction(() => document.body.innerText.trim().length > 10);
     assert(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), `${route} overflows at ${width}px`);
@@ -87,7 +93,7 @@ async function run(width) {
   await see("Where are you going?");
   assert.deepEqual(errors, []);
   await context.close();
-  console.log(`PASS demo screens at ${width}px: invalid input, empty states, cancel, offline toggle, no overflow on 11 addresses, not-found page, no page errors`);
+  console.log(`PASS demo screens at ${width}px: invalid input, empty states, cancel, offline toggle, no overflow on 14 addresses, not-found page, no page errors`);
 }
 try {
   await Promise.all([360, 1440].map(run));
