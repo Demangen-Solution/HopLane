@@ -94,7 +94,8 @@ export default function ActiveTrip() {
   if (!validId(tripId))
     return (
       <Shell>
-        <Text>Invalid journey. Start from a verified route.</Text>
+        <Text>No live trip is open. Pick a route under Live routes to start one.</Text>
+        <Link href="/passenger-planner" style={ui.link}>Open Live routes</Link>
       </Shell>
     );
   return (
