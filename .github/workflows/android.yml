@@ -6,6 +6,14 @@ on:
         description: "Use configured public development Supabase variables"
         type: boolean
         default: false
+      dev_url:
+        description: "Development Supabase URL, if the repository variable is not set"
+        type: string
+        default: ''
+      dev_publishable_key:
+        description: "Development publishable key (public value), if the repository variable is not set"
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -13,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      EXPO_PUBLIC_SUPABASE_URL: ${{ inputs.dev_backend && vars.HOPLANE_DEV_SUPABASE_URL || '' }}
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ inputs.dev_backend && vars.HOPLANE_DEV_SUPABASE_PUBLISHABLE_KEY || '' }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ inputs.dev_backend && (inputs.dev_url || vars.HOPLANE_DEV_SUPABASE_URL) || '' }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ inputs.dev_backend && (inputs.dev_publishable_key || vars.HOPLANE_DEV_SUPABASE_PUBLISHABLE_KEY) || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,7 +36,7 @@ jobs:
       - name: Validate public development configuration
         if: inputs.dev_backend
         run: |
-          node -e 'const env=process.env; if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(env.EXPO_PUBLIC_SUPABASE_URL || "") || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(env.EXPO_PUBLIC_SUPABASE_ANON_KEY || "")) throw Error("Configure the development URL and publishable key in repository variables. Never supply a secret key.");'
+          node -e 'const env=process.env; if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(env.EXPO_PUBLIC_SUPABASE_URL || "") || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(env.EXPO_PUBLIC_SUPABASE_ANON_KEY || "")) throw Error("Configure the development URL and publishable key in repository variables or the workflow inputs. Never supply a secret key.");'
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
