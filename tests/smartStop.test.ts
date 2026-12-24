@@ -64,3 +64,8 @@ test("expired/cancelled/offline and unverified never count", () => {
   assert.equal(waitingCount(list, { ...bus, fresh: false }, "s", now), 0);
   assert.equal(waitingCount(list, { ...bus, verified: false }, "s", now), 0);
 });
+
+test("boarding rejects a same-route vehicle that cannot serve the waiting stop", () => {
+  const list = upsertWaiting([], base, now);
+  assert.throws(() => confirmBoarding(list, "p1", "l1", {...bus, upcomingStopIds: ["other"]}, now), /Wrong bus/);
+});
