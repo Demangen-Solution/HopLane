@@ -1,30 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findSharedJourneys, nextSharedStep, sharedTotals } from "../src/sharedTransport/catalogue.ts";
+import { nextSharedStep, sharedTotals } from "../src/sharedTransport/catalogue.ts";
+import type { SharedJourney } from "../src/sharedTransport/catalogue.ts";
 
-test("fixture requires exact confirmed endpoint; never guesses or reverses route",()=>{
-  assert.deepEqual(findSharedJourneys("Lyari","Lasbela","all"),[]);
-  assert.deepEqual(findSharedJourneys("Lasbela","Lyari Machi Market","all"),[]);
-  assert.deepEqual(findSharedJourneys("Lyari Machi Market","Landhi","all"),[]);
+const route: SharedJourney = {
+  id: "r", origin: "A", destination: "D", source: "verified-static",
+  legs: [
+    { kind: "walk", from: "A", to: "B", metres: 120, minutes: 3 },
+    { kind: "ride", mode: "chingchi", from: "B", to: "C", stops: [], farePkr: 40, minutes: 16 },
+    { kind: "ride", mode: "shared-rickshaw", from: "C", to: "D", stops: [], farePkr: 60, minutes: 14 },
+  ],
+};
+test("totals add up every leg", () => {
+  assert.deepEqual(sharedTotals(route), { farePkr: 100, minutes: 33, walkMetres: 120, transfers: 1 });
 });
-test("demo returns explicitly synthetic Chingchi and shared-rickshaw guidance",()=>{
-  const routes=findSharedJourneys(" lyari   machi market ","LASBELA","all");
-  assert.equal(routes.length,4);
-  for(const route of routes){
-    assert.equal(route.source,"synthetic-demo");
-    assert.equal(route.legs.length,5);
-    for(let i=1;i<route.legs.length;i++) assert.equal(route.legs[i-1].to,route.legs[i].from);
-  }
-  assert.deepEqual(sharedTotals(routes[0]),{farePkr:90,minutes:43,walkMetres:400,transfers:1});
-});
-test("mode preference and manual step completion do not call booking or Smart Stop",()=>{
-  for(const mode of ["chingchi","shared-rickshaw"] as const){
-    const [route,...extra]=findSharedJourneys("Lyari Machi Market","Lasbela",mode);
-    assert.equal(extra.length,0);
-    assert.ok(route.legs.every(leg=>leg.kind==="walk"||leg.mode===mode));
-    let step=0;
-    for(let i=0;i<8;i++) step=nextSharedStep(step,route);
-    assert.equal(step,route.legs.length);
-    assert.throws(()=>nextSharedStep(-1,route),/Invalid/);
-  }
+test("manual steps stop at the end and reject bad progress", () => {
+  let step = 0;
+  for (let i = 0; i < 8; i++) step = nextSharedStep(step, route);
+  assert.equal(step, route.legs.length);
+  assert.throws(() => nextSharedStep(-1, route), /Invalid/);
 });

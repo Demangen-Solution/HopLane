@@ -5,63 +5,52 @@ import { Text, TextInput } from "../src/ui/text";
 import Page from "../src/ui/Page";
 import { ui } from "../src/ui/styles";
 import { color } from "../src/ui/theme";
-import { planJourneys } from "../src/domain/routeEngine";
-import type { Plan, Preference } from "../src/domain/routeEngine";
-import {
-  demoStops,
-  demoRoutes,
-  demoOrigin,
-  demoDestination,
-} from "../src/demo/fixtures";
+import { karachiRoutes, officialRoutes, unofficialRoutes } from "../src/routes/karachi";
+import { fareText, planTrips } from "../src/routes/planTrips";
+import type { BusTrip, Order } from "../src/routes/planTrips";
+import StopField from "../src/routes/StopField";
+import { startTrip } from "../src/routes/trip";
+import { setTrip } from "../src/routes/tripStore";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useDemoSession } from "../src/demo/session";
 import VoiceDestination from "../src/components/VoiceDestination";
 import TravelQuestionAudio from "../src/components/TravelQuestionAudio";
 import { useAuth } from "../src/auth/AuthProvider";
-const stopName = (id: string) => demoStops.find((stop) => stop.id === id)?.name ?? id;
+const orders: [Order, string][] = [["balanced", "Fewest changes"], ["fastest", "Fewest stops"], ["cheapest", "Lowest fare"]];
+const changes = (trip: BusTrip) =>
+  trip.rides.length === 1 ? "No change" : trip.rides.length === 2 ? "1 change" : `${trip.rides.length - 1} changes`;
 const busIcon = require("../assets/brand/tab-bus.png");
 export default function Home() {
   const router = useRouter();
   const { profile } = useAuth();
-  const { choose } = useDemoSession();
   const { to } = useLocalSearchParams<{ to?: string }>();
   const wide = useWindowDimensions().width >= 1040;
-  const [destination, setDestination] = useState("");
-  const [budget, setBudget] = useState("150");
-  const [minutes, setMinutes] = useState("60");
-  const [pref, setPref] = useState<Preference>("balanced");
-  const [confirmed, setConfirmed] = useState(false);
-  const [searched, setSearched] = useState(false);
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const valid =
-    budget.trim() !== "" &&
-    minutes.trim() !== "" &&
-    Number.isFinite(Number(budget)) &&
-    Number(budget) >= 0 &&
-    Number.isFinite(Number(minutes)) &&
-    Number(minutes) > 0;
-  const search = useMemo(() => {
-    if (!confirmed || !valid) return {choices: [] as Plan[], error: ""};
-    try {
-      return {choices: planJourneys(demoStops, demoRoutes, {
-        origin: demoOrigin, destination: demoDestination, budgetPkr: Number(budget),
-        maxMinutes: Number(minutes), preference: pref, maxWalkMeters: 200,
-      }), error:""};
-    } catch(e) { return {choices:[] as Plan[], error:e instanceof Error ? e.message : "Route search unavailable."}; }
-  }, [confirmed,budget,minutes,pref,valid]);
-  const choices=search.choices;
+  const [fromText, setFromText] = useState("");
+  const [toText, setToText] = useState("");
+  const [from, setFrom] = useState<string | null>(null);
+  const [destination, setDestination] = useState<string | null>(null);
+  const [budget, setBudget] = useState("");
+  const [order, setOrder] = useState<Order>("balanced");
+  const [chingchi, setChingchi] = useState(true);
+  const [plan, setPlan] = useState<BusTrip | null>(null);
+  const money = budget.trim() === "" ? Infinity : Number(budget);
+  const valid = !Number.isNaN(money) && money >= 0;
+  const ready = !!from && !!destination && from !== destination && valid;
+  const choices = useMemo(
+    () => (ready ? planTrips(karachiRoutes, from, destination, { budget: money, order, chingchi }) : []),
+    [ready, from, destination, money, order, chingchi],
+  );
   const edit = (f: () => void) => {
     f();
-    setSearched(false);
     setPlan(null);
   };
+  const askFor = (place: string) =>
+    edit(() => {
+      setToText(place);
+      setDestination(null);
+    });
   // The website's first screen hands over what the person typed there.
   useEffect(() => {
-    if (typeof to !== "string" || !to.trim()) return;
-    setDestination(to.trim().slice(0, 120));
-    setConfirmed(false);
-    setSearched(false);
-    setPlan(null);
+    if (typeof to === "string" && to.trim()) askFor(to.trim().slice(0, 120));
   }, [to]);
   const header = (
     <>
@@ -91,8 +80,9 @@ export default function Home() {
     <Page header={header} wide>
       <View style={s.sample}>
         <Text style={s.sampleText}>
-          These are sample routes, not real directions. For checked routes, open
-          Live routes.
+          {officialRoutes.length} operator-listed routes and {unofficialRoutes.length} local bus and
+          chingchi routes. Those marked unconfirmed come from riders' lists, so ask the
+          conductor before you board.
         </Text>
       </View>
       {profile?.role === "driver" && (
@@ -116,208 +106,142 @@ export default function Home() {
       <View style={wide ? s.columns : s.stack}>
         <View style={[s.stack, wide && s.column]}>
           <View style={ui.panel}>
-            <Text style={ui.title}>Destination</Text>
-            <TextInput
-              accessibilityLabel="Destination"
-              value={destination}
-              onChangeText={(v) => {
-                edit(() => setDestination(v));
-                setConfirmed(false);
-              }}
-              placeholder="Landhi, landmark or exact address"
-              style={ui.input}
+            <Text style={ui.title}>From</Text>
+            <StopField
+              label="From stop"
+              query={fromText}
+              selected={from}
+              onQuery={(v) => edit(() => { setFromText(v); setFrom(null); })}
+              onSelect={(v) => edit(() => { setFromText(v); setFrom(v); })}
+            />
+            <Text style={ui.title}>To</Text>
+            <StopField
+              label="Destination"
+              query={toText}
+              selected={destination}
+              onQuery={askFor}
+              onSelect={(v) => edit(() => { setToText(v); setDestination(v); })}
             />
             <TravelQuestionAudio stage="destination" />
             <VoiceDestination
               onIntent={(intent) => {
+                if (intent.destinationText) askFor(intent.destinationText);
                 edit(() => {
-                  if (intent.destinationText)
-                    setDestination(intent.destinationText);
-                  if (intent.budgetPkr !== null)
-                    setBudget(String(intent.budgetPkr));
-                  if (intent.maxMinutes !== null)
-                    setMinutes(String(intent.maxMinutes));
-                  if (intent.preference !== null) setPref(intent.preference);
+                  if (intent.budgetPkr !== null) setBudget(String(intent.budgetPkr));
+                  if (intent.preference !== null) setOrder(intent.preference);
                 });
-                setConfirmed(false);
               }}
-              onUse={(value) => {
-                edit(() => setDestination(value));
-                setConfirmed(false);
-              }}
+              onUse={askFor}
             />
-            {destination.trim() !== "" && (
-              <View style={s.confirm}>
-                <Text style={ui.title}>{destination}</Text>
-                <Text style={ui.note}>
-                  In this sample, every destination leads to the same made-up
-                  stop.
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => edit(() => setConfirmed(true))}
-                  style={[ui.button, confirmed && ui.secondary]}
-                >
-                  <Text style={confirmed ? ui.secondaryText : ui.buttonText}>
-                    {confirmed
-                      ? "Destination confirmed ✓"
-                      : "Confirm destination"}
-                  </Text>
-                </Pressable>
-              </View>
+            {!!from && from === destination && (
+              <Text style={ui.error}>Choose two different stops.</Text>
             )}
           </View>
-          {confirmed && (
-            <View style={ui.panel}>
-              <Text style={ui.title}>Budget and time</Text>
-              <TravelQuestionAudio stage="preferences" />
-              <View style={ui.row}>
-                <View style={s.grow}>
-                  <Text style={s.fieldLabel}>Budget (Rs)</Text>
-                  <TextInput
-                    accessibilityLabel="Budget"
-                    style={ui.input}
-                    value={budget}
-                    onChangeText={(v) => edit(() => setBudget(v))}
-                    keyboardType="numeric"
-                  />
-                </View>
-                <View style={s.grow}>
-                  <Text style={s.fieldLabel}>Minutes available</Text>
-                  <TextInput
-                    accessibilityLabel="Minutes available"
-                    style={ui.input}
-                    value={minutes}
-                    onChangeText={(v) => edit(() => setMinutes(v))}
-                    keyboardType="numeric"
-                  />
-                </View>
-              </View>
-              <View style={s.segments}>
-                {(["cheapest", "fastest", "balanced"] as const).map((p) => (
-                  <Pressable
-                    key={p}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: pref === p }}
-                    onPress={() => edit(() => setPref(p))}
-                    style={[s.segment, pref === p && s.segmentOn]}
-                  >
-                    <Text style={[s.segmentText, pref === p && s.segmentTextOn]}>
-                      {p}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-              {!valid && (
-                <Text style={ui.error}>
-                  Enter a non-negative budget and a positive travel time.
-                </Text>
-              )}
-              <Pressable
-                accessibilityRole="button"
-                disabled={!valid}
-                onPress={() => setSearched(true)}
-                style={[ui.button, !valid && ui.disabled]}
-              >
-                <Text style={ui.buttonText}>Find my journey</Text>
-              </Pressable>
+          <View style={ui.panel}>
+            <Text style={ui.title}>Budget and choices</Text>
+            <TravelQuestionAudio stage="budget" />
+            <View style={s.grow}>
+              <Text style={s.fieldLabel}>Budget in rupees (optional)</Text>
+              <TextInput
+                accessibilityLabel="Budget"
+                style={ui.input}
+                value={budget}
+                onChangeText={(v) => edit(() => setBudget(v))}
+                keyboardType="numeric"
+                placeholder="Any fare"
+              />
             </View>
-          )}
+            <View style={s.segments}>
+              {orders.map(([value, label]) => (
+                <Pressable
+                  key={value}
+                  accessibilityRole="button"
+                  aria-selected={order === value}
+                  onPress={() => edit(() => setOrder(value))}
+                  style={[s.segment, order === value && s.segmentOn]}
+                >
+                  <Text style={[s.segmentText, order === value && s.segmentTextOn]}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={s.segments}>
+              {([[true, "Buses and chingchi"], [false, "Buses only"]] as const).map(([value, label]) => (
+                <Pressable
+                  key={label}
+                  accessibilityRole="button"
+                  aria-selected={chingchi === value}
+                  onPress={() => edit(() => setChingchi(value))}
+                  style={[s.segment, chingchi === value && s.segmentOn]}
+                >
+                  <Text style={[s.segmentText, chingchi === value && s.segmentTextOn]}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {!valid && <Text style={ui.error}>Enter the budget as a number, or leave it empty.</Text>}
+          </View>
         </View>
         <View style={[s.stack, wide && s.column]}>
-          {wide && !searched && (
+          {wide && !ready && (
             <View style={s.empty}>
               <Image source={busIcon} style={s.emptyIcon} tintColor={color.green} />
               <Text style={ui.title}>Your buses will show here</Text>
-              <Text style={[ui.note, s.center]}>
-                {confirmed
-                  ? "Check your budget and time, then find your journey."
-                  : "Type or say a destination, then confirm it."}
-              </Text>
+              <Text style={[ui.note, s.center]}>Choose where you start and where you're going.</Text>
             </View>
           )}
-          {searched && (
+          {ready && (
             <View style={ui.panel}>
-              <Text style={ui.title}>Choose your transport</Text>
-              <View style={ui.row}>
-                <View style={[s.mode, s.modeOn]}>
-                  <Image source={busIcon} style={s.modeIcon} tintColor={color.ink} />
-                  <Text style={s.modeText}>Bus</Text>
-                </View>
-                <View style={s.mode}>
-                  <Text style={s.modeText}>Bike</Text>
-                  <Text style={s.soon}>Coming soon</Text>
-                </View>
-                <View style={s.mode}>
-                  <Text style={s.modeText}>Car</Text>
-                  <Text style={s.soon}>Coming soon</Text>
-                </View>
-              </View>
+              <Text style={ui.title}>{from} to {destination}</Text>
               {choices.length === 0 ? (
                 <Text style={ui.error}>
-                  {search.error ||
-                    "No demo journey fits your budget and time. Adjust preferences."}
+                  {Number.isFinite(money) || !chingchi
+                    ? "No listed route fits these choices. Try a higher budget or include chingchi."
+                    : "No listed route joins these stops within two changes. Try a bigger stop nearby."}
                 </Text>
               ) : (
-                choices.slice(0, 3).map((p, i) => (
+                choices.map((p) => (
                   <Pressable
-                    key={i}
+                    key={p.rides.map((r) => r.id).join()}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: plan === p }}
+                    aria-selected={plan === p}
                     onPress={() => setPlan(p)}
                     style={[s.option, plan === p && ui.chosen]}
                   >
-                    <View style={s.fare}>
-                      <Text style={ui.figure}>Rs {p.farePkr}</Text>
-                      <Text style={s.minutes}>{p.minutes} min</Text>
-                    </View>
-                    <Text style={ui.title}>
-                      {p.legs
-                        .filter((x) => x.kind === "bus")
-                        .map((x) => x.routeName)
-                        .join(", then ")}
-                    </Text>
+                    <Text style={ui.figure}>{p.rides.map((r) => r.code).join(", then ")}</Text>
+                    <Text style={ui.title}>{fareText(p.fare)}</Text>
                     <Text style={ui.note}>
-                      {p.transfers === 0
-                        ? "No change"
-                        : p.transfers === 1
-                          ? "1 change"
-                          : `${p.transfers} changes`}
-                      , about {p.walkingMeters} m walking
+                      {changes(p)}, {p.stopCount} {p.stopCount === 1 ? "stop" : "stops"}
+                      {p.rides.some((r) => r.mode === "chingchi") ? ", includes chingchi" : ""}
                     </Text>
+                    {p.rides.some((r) => !r.official) && <Text style={s.unconfirmed}>Unconfirmed route</Text>}
                   </Pressable>
                 ))
               )}
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push("/shared-transport")}
-                style={[ui.button, ui.secondary]}
-              >
-                <Text style={ui.secondaryText}>
-                  Chingchi / shared rickshaw · route guidance only
-                </Text>
-              </Pressable>
+              <Text style={ui.note}>
+                Fares are reported ranges that depend on distance. Operators don't publish bus
+                times, so HopLane can't say how long a trip takes.
+              </Text>
             </View>
           )}
           {plan && (
             <View style={ui.panel}>
               <Text style={ui.title}>Your journey</Text>
               <View>
-                {plan.legs.map((l, i) => (
-                  <View key={i} style={s.leg}>
+                {plan.rides.map((r, i) => (
+                  <View key={r.id} style={s.leg}>
                     <View style={s.rail}>
-                      <View style={[s.dot, l.kind === "walk" && s.dotWalk]} />
-                      {i < plan.legs.length - 1 && <View style={s.line} />}
+                      <View style={s.dot} />
+                      {i < plan.rides.length - 1 && <View style={s.line} />}
                     </View>
                     <View style={s.legText}>
-                      <Text style={ui.title}>
-                        {l.kind === "walk" ? "Walk" : l.routeName}
-                      </Text>
+                      <Text style={ui.title}>{r.code}, {r.kind.toLowerCase()} towards {r.towards}</Text>
                       <Text style={ui.note}>
-                        {l.kind === "walk"
-                          ? `${l.meters} m, about ${l.minutes} min`
-                          : `${stopName(l.board)} to ${stopName(l.alight)}, Rs ${l.farePkr}`}
+                        Get on at {r.from}, get off at {r.to}, {r.stops.length - 1} {r.stops.length === 2 ? "stop" : "stops"} later. {fareText(r.fare)}.
                       </Text>
+                      {(!r.official || r.note) && (
+                        <Text style={s.unconfirmed}>
+                          {[!r.official && "Unconfirmed route.", r.note].filter(Boolean).join(" ")}
+                        </Text>
+                      )}
                     </View>
                   </View>
                 ))}
@@ -325,7 +249,7 @@ export default function Home() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
-                  choose({ destination, plan });
+                  setTrip(startTrip(plan));
                   router.push("/trip");
                 }}
                 style={ui.button}
@@ -341,13 +265,13 @@ export default function Home() {
           accessibilityRole="button"
           onPress={() => router.push("/passenger-planner")}
         >
-          <Text style={ui.link}>Verified public transport planner</Text>
+          <Text style={ui.link}>Live routes with bus tracking</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push("/shared-transport")}
         >
-          <Text style={ui.link}>Chingchi &amp; shared rickshaw guidance</Text>
+          <Text style={ui.link}>All chingchi routes</Text>
         </Pressable>
       </View>
     </Page>
@@ -381,13 +305,12 @@ const s = StyleSheet.create({
   columns: { flexDirection: "row", gap: 20, alignItems: "flex-start" },
   column: { flex: 1, minWidth: 0 },
   stack: { gap: 16 },
-  confirm: { gap: 10, borderTopWidth: 1, borderColor: color.line, paddingTop: 14 },
-  grow: { flex: 1, minWidth: 130, gap: 4 },
+  grow: { gap: 4 },
   fieldLabel: { fontSize: 14, lineHeight: 20, fontWeight: "700" },
   segments: { flexDirection: "row", borderWidth: 1.5, borderColor: color.green, borderRadius: 10, overflow: "hidden" },
-  segment: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  segment: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", padding: 6 },
   segmentOn: { backgroundColor: color.green },
-  segmentText: { fontSize: 15, fontWeight: "700", color: color.green, textTransform: "capitalize" },
+  segmentText: { fontSize: 15, fontWeight: "700", color: color.green, textAlign: "center" },
   segmentTextOn: { color: color.white },
   empty: {
     minHeight: 300,
@@ -402,27 +325,11 @@ const s = StyleSheet.create({
   },
   emptyIcon: { width: 44, height: 44, marginBottom: 6 },
   center: { textAlign: "center" },
-  mode: {
-    flex: 1,
-    minWidth: 84,
-    minHeight: 60,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 10,
-    backgroundColor: color.sheet,
-    padding: 8,
-  },
-  modeOn: { backgroundColor: color.yellow },
-  modeIcon: { width: 22, height: 22 },
-  modeText: { fontSize: 15, fontWeight: "700" },
-  soon: { fontSize: 13, lineHeight: 18, color: color.muted },
   option: { padding: 16, borderWidth: 1.5, borderColor: color.line, borderRadius: 10, gap: 2 },
-  fare: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
-  minutes: { fontSize: 20, lineHeight: 28, fontWeight: "800" },
+  unconfirmed: { fontSize: 14, lineHeight: 21, color: "#5A3F00", fontWeight: "700" },
   leg: { flexDirection: "row", gap: 14 },
   rail: { width: 16, alignItems: "center" },
   dot: { width: 16, height: 16, borderRadius: 8, marginTop: 4, backgroundColor: color.green },
-  dotWalk: { backgroundColor: color.white, borderWidth: 3, borderColor: color.green },
   line: { flex: 1, width: 4, backgroundColor: color.green },
   legText: { flex: 1, paddingBottom: 14 },
   more: { gap: 2 },

@@ -40,10 +40,11 @@ try {
   await context.setOffline(true);
   await page.reload();
   await page.getByRole('heading',{name:'HopLane'}).waitFor({timeout:20000});
-  await page.getByLabel('Destination').fill('Landhi offline test');
-  await page.getByRole('button',{name:'Confirm destination'}).click();
-  await page.getByRole('button',{name:'Find my journey'}).click();
-  await page.getByRole('button',{name:/Demo Bus A.*Demo Bus B/}).first().click();
+  await page.getByLabel('From stop').fill('Tower');
+  await page.getByRole('button',{name:/^Tower/}).first().click();
+  await page.getByLabel('Destination',{exact:true}).fill('Keamari');
+  await page.getByRole('button',{name:/^Keamari/}).first().click();
+  await page.getByRole('button',{name:/^R4/}).first().click();
   await page.getByRole('button',{name:'Start journey'}).waitFor();
   assert(await page.getByRole('button',{name:'Start journey'}).isVisible());
   assert.equal(await page.evaluate(() => fetch('/api/private').then(()=>false,()=>true)), true);

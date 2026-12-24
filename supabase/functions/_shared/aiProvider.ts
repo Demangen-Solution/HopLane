@@ -6,10 +6,13 @@ export type AiProviderConfig = {
   openaiModel?: string;
   openrouterKey?: string;
   openrouterModel?: string;
+  groqKey?: string;
+  groqModel?: string;
 };
 export function providerConfigured(config: AiProviderConfig): boolean {
   if (config.provider === "openai") return !!config.openaiKey && /^[A-Za-z0-9._:-]{1,100}$/.test(config.openaiModel || "");
   if (config.provider === "openrouter") return !!config.openrouterKey && /^[A-Za-z0-9._-]+\/[A-Za-z0-9._:-]{1,150}$/.test(config.openrouterModel || "") && config.openrouterModel !== "openrouter/auto";
+  if (config.provider === "groq") return !!config.groqKey && /^[A-Za-z0-9._\/-]{1,150}$/.test(config.groqModel || "");
   if (config.provider === "gemini") return !!config.geminiKey && /^gemini-[A-Za-z0-9.-]+$/.test(config.geminiModel || "");
   return false;
 }
@@ -18,7 +21,7 @@ export async function providerError(provider: string, response: Response): Promi
   let reason = "";
   try {
     const message = (await response.json())?.error?.message;
-    if (typeof message === "string") reason = ": " + message.replace(/[\u0000-\u001f]/g, " ").replace(/sk-\S+/g, "[key]").slice(0, 200);
+    if (typeof message === "string") reason = ": " + message.replace(/[\u0000-\u001f]/g, " ").replace(/g?sk[-_]\S+/g, "[key]").slice(0, 200);
   } catch { /* The status alone still tells what kind of failure it was. */ }
   return new Error(provider + " replied " + response.status + reason);
 }

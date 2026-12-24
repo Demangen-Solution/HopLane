@@ -1,4 +1,5 @@
 import { serverClockOffset } from "../passenger/activeTrip.ts";
+import { waitingAlert, type Spoken } from "../voice/speech.ts";
 export type Upcoming = {
   shiftId: string;
   checkedAt: string;
@@ -89,7 +90,7 @@ export function nextVoice(
   state: VoiceState | undefined,
   value: Upcoming | null,
   now: number,
-): { state: VoiceState; phrase: string | null } {
+): { state: VoiceState; phrase: Spoken | null } {
   const s = state ?? initialVoice;
   if (
     !freshUpcoming(value, now) ||
@@ -129,10 +130,6 @@ export function nextVoice(
     now - s.lastSpokenAt < 20000
   )
     return { state: s, phrase: null };
-  const phrase =
-    value.count === 0
-      ? `${value.stopName} par koi passenger intezar nahi kar raha`
-      : `${value.stopName} par ${value.count} passengers intezar kar rahe hain`;
   return {
     state: {
       candidate: null,
@@ -141,6 +138,6 @@ export function nextVoice(
       lastSpoken: key,
       lastSpokenAt: now,
     },
-    phrase,
+    phrase: waitingAlert(value.stopName, value.count),
   };
 }

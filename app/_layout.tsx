@@ -4,7 +4,6 @@ import { useFonts } from "expo-font";
 import { Stack, usePathname } from "expo-router";
 import AppTabs, { activeTab } from "../src/ui/AppTabs";
 import { color, fontFiles } from "../src/ui/theme";
-import { DemoSessionProvider } from "../src/demo/session";
 import { AuthProvider, useAuth } from "../src/auth/AuthProvider";
 import { parsePublicConfig } from "../src/auth/validation";
 import {
@@ -45,7 +44,7 @@ const titles = {
   about: "About HopLane",
   plan: "Plan a trip | HopLane",
   trip: "Your trip | HopLane",
-  driver: "Driver demo | HopLane",
+  driver: "Driver shift | HopLane",
   account: "Your account | HopLane",
   "passenger-planner": "Live routes | HopLane",
   "active-trip": "Your live trip | HopLane",
@@ -78,9 +77,7 @@ export default function Layout() {
   return (
     <AuthProvider>
       <TrackingAuthBridge />
-      <DemoSessionProvider>
-        <Frame />
-      </DemoSessionProvider>
+      <Frame />
     </AuthProvider>
   );
 }

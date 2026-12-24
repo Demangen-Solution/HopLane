@@ -134,7 +134,7 @@ export default function NativeVoiceCapture({
       <Text style={{ fontSize: 12, color: "#587068" }}>
         Record up to 14 seconds. Audio remains in temporary cache until you
         explicitly send it to the configured AI transcription provider (which may
-        include OpenRouter, OpenAI or Gemini). Provider retention terms apply. No background recording.
+        include OpenRouter, OpenAI, Groq or Gemini). Provider retention terms apply. No background recording.
       </Text>
       {state === "idle" && btn("Record voice", start)}
       {state === "recording" && btn("Stop recording", stop)}

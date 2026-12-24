@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import VoiceDestination from "../src/components/VoiceDestination";
 import TravelQuestionAudio from "../src/components/TravelQuestionAudio";
+import { findStops } from "../src/voice/stopSearch";
 import {
   Pressable,
   View,
@@ -74,9 +75,7 @@ function StopPicker({
   const [query, setQuery] = useState("");
   // A new object each time, so repeating the same words applies them again.
   useEffect(()=>{if(suggestion)setQuery(suggestion.text);},[suggestion]);
-  const hits = stops.filter((st) =>
-    st.name.toLowerCase().includes(query.toLowerCase().trim()),
-  );
+  const hits = findStops(stops, query);
   return (
     <View style={ui.panel}>
       <Text style={ui.title}>{title}</Text>
@@ -245,8 +244,8 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
           {catalogue &&
             (!catalogue.routes.length ? (
               <Text accessibilityRole="alert">
-                No verified active routes available for the current service
-                window. No trip can be planned.
+                No bus is on live tracking right now. Open Plan to find your
+                way on Karachi's listed routes.
               </Text>
             ) : (
               <>

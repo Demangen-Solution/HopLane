@@ -39,7 +39,7 @@ test("OpenRouter STT sends remuxed M4A only after auth and recording consent, va
  const h=createAudioHandler(config,async(url,init)=>{
   if(String(url).endsWith("/auth/v1/user"))return Response.json({id:"uid123"});
   calls++;assert.equal(String(url),"https://openrouter.ai/api/v1/audio/transcriptions");assert.equal(init?.redirect,"error");
-  const body=JSON.parse(String(init?.body));assert.equal(body.model,config.openrouterModel);assert.equal(body.input_audio.format,"m4a");
+  const body=JSON.parse(String(init?.body));assert.equal(body.model,config.openrouterModel);assert.equal(body.input_audio.format,"m4a");assert.equal(body.language,"ur");
   assert.equal(atob(body.input_audio.data).slice(4,8),"ftyp");assert.deepEqual(body.provider,{data_collection:"deny"});
   assert(!String(init?.body).includes("uid123"));assert(!String(init?.body).includes("user-jwt"));
   assert.equal(new Headers(init?.headers).get("Authorization"),"Bearer mock-secret");return Response.json({text:"Landhi"});
