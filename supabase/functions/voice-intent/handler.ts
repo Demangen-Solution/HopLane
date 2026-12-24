@@ -137,18 +137,21 @@ export function createHandler(
         });
       // Only the transcript is sent to the configured AI provider.
       // Never forward user token, account information or location metadata.
-      if (config.provider === "openrouter") {
-        const result = await transport("https://openrouter.ai/api/v1/chat/completions", {
+      if (config.provider === "openrouter" || config.provider === "groq") {
+        const groq = config.provider === "groq";
+        const result = await transport(groq ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
-          headers: {"Content-Type":"application/json", Authorization:"Bearer "+config.openrouterKey},
+          headers: {"Content-Type":"application/json", Authorization:"Bearer "+(groq ? config.groqKey : config.openrouterKey)},
           redirect:"error", signal:AbortSignal.timeout(20000),
           body:JSON.stringify({
-            model:config.openrouterModel,
+            model:groq ? config.groqModel : config.openrouterModel,
             messages:[{role:"system",content:instruction},{role:"user",content:JSON.stringify({transcript})}],
             response_format:{type:"json_schema",json_schema:{name:"travel_intent",strict:true,schema:outputSchema}},
+            stream:false,
             // Reasoning models spend this allowance on thinking before they answer.
-            max_tokens:2048, stream:false,
-            provider:{require_parameters:true,data_collection:"deny",allow_fallbacks:false},
+            ...(groq
+              ? {max_completion_tokens:2048}
+              : {max_tokens:2048,provider:{require_parameters:true,data_collection:"deny",allow_fallbacks:false}}),
           }),
         });
         if (!result.ok) throw await providerError(config.provider, result);

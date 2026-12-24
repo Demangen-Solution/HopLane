@@ -69,20 +69,21 @@ export function createAudioHandler(config: Config, transport = fetch, now = Date
             return reply(200,{transcript,requiresConfirmation:true});
           } finally {m4a.fill(0);}
         }
-        if (config.provider === "openai") {
-          // OpenAI documents M4A, not raw AAC ADTS. Remux losslessly into a
+        if (config.provider === "openai" || config.provider === "groq") {
+          const groq = config.provider === "groq";
+          // Both document M4A, not raw AAC ADTS. Remux losslessly into a
           // real M4A only for the supported mono AAC-LC frame profile.
           let m4a: Uint8Array;
           try { m4a=remuxAacToM4a(clip); }
           catch { return reply(415,{error:"Recording format unsupported. Enter the destination manually."}); }
           try {
             const body=new FormData();
-            body.append("model",config.openaiModel!);
+            body.append("model",groq ? config.groqModel! : config.openaiModel!);
             body.append("response_format","json");
             body.append("language","ur");
             body.append("file",new Blob([new Uint8Array(m4a)],{type:"audio/mp4"}),"recording.m4a");
-            const result=await transport("https://api.openai.com/v1/audio/transcriptions",{
-              method:"POST",headers:{Authorization:"Bearer "+config.openaiKey},body,
+            const result=await transport(groq ? "https://api.groq.com/openai/v1/audio/transcriptions" : "https://api.openai.com/v1/audio/transcriptions",{
+              method:"POST",headers:{Authorization:"Bearer "+(groq ? config.groqKey : config.openaiKey)},body,
               redirect:"error",signal:AbortSignal.timeout(15000)
             });
             if (!result.ok) throw await providerError(config.provider, result);
