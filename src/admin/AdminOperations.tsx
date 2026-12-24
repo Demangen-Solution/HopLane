@@ -294,7 +294,7 @@ export function AdminOperations({
           <Pressable
             key={a}
             accessibilityRole="button"
-            accessibilityState={{ selected: a === action }}
+            aria-selected={a === action}
             disabled={busy}
             onPress={() => {
               setAction(a);
