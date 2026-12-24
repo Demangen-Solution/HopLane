@@ -193,7 +193,7 @@ export default function Home() {
               {choices.length === 0 ? (
                 <Text style={ui.error}>
                   {Number.isFinite(money) || !chingchi
-                    ? "No listed route fits these choices. Try a higher budget or include chingchi."
+                    ? `No listed route fits these choices. Try ${[Number.isFinite(money) && "a higher budget", !chingchi && "including chingchi"].filter(Boolean).join(" or ")}.`
                     : "No listed route joins these stops within two changes. Try a bigger stop nearby."}
                 </Text>
               ) : (

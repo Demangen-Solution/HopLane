@@ -71,8 +71,9 @@ async function run(width) {
     await see("Enter the budget as a number, or leave it empty.");
   }
   await field("Budget").fill("10");
+  await see("No listed route fits these choices. Try a higher budget.");
   await button("Buses only").click();
-  await see(/No listed route fits these choices/);
+  await see("No listed route fits these choices. Try a higher budget or including chingchi.");
   await field("Budget").fill("");
   for (const order of ["Fewest stops", "Lowest fare", "Fewest changes"]) await button(order).click();
   await button("Buses and chingchi").click();
