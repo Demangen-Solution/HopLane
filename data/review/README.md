@@ -1,0 +1,25 @@
+# Karachi route evidence review — 2026-12-24
+
+**Research only. No row is approved for live journey planning.** The supplied files contained 207 route records and 4,269 ordered stop records. Separate records by mode/category plus route code: five codes overlap across modes (G-7, W-11, D-3, S-2, G-25). All 207 stop group counts match their route counts. The workbook repeats these datasets and includes historical records, not further live proof.
+
+| Input category | Records | Review outcome |
+| --- | ---: | --- |
+| People's, Pink, EV, Double Decker | 20 | Official directory: 17 listed active, 3 inactive (R5/R6/R7). |
+| BRT | 5 | Green I and Orange reported operational; Green extension, Red and Yellow not confirmed operational. |
+| Local buses | 108 | Candidate only; no full route certified. |
+| Chingchi / Qingqi | 74 | Candidate only; guidance-only when verified. |
+
+Coordinate audit: 1,878 blanks; 1,961 automatic OSM matches needing review; 277 interpolated estimates; 153 marked OSM/CC-BY. All 245 official bus stop rows have blank coordinates. None proves a boarding curb in a particular direction. No route has been approved as a full routable journey. Do not fabricate coordinates, service intervals or fares. Reported PKR 80/120 fares are not a per-route current official fare chart, and reported operating hours/headways differ.
+
+## Source checks
+- [SMTA official directory](https://smta.gos.pk/public/route-map): route status, network, endpoint and published distance only. The map index and detailed list sometimes conflict; do not treat the third-party map as operator confirmation. The five Pink entries are not proof of a separate unrestricted Red service. [Official R12](https://smta.gos.pk/public/routes/12) lists Memon Goth and Lucky Star; [PakBus comparator](https://pakbus.app/routes/karachi-r12-khokhrapar-chaman-colony-to-lucky-star) names Chaman Colony, no departure schedule. R11 [official detail](https://smta.gos.pk/public/routes/11) and the [2026 public route video](https://www.youtube.com/watch?v=6zaA8PsIL50) disagree about the west-side endpoint.
+- [Green Line](https://www.dawn.com/news/2037938), [extension report](https://tribune.com.pk/story/2646064/green-line-trap-ongoing-expansion-to-intensify-traffic-congestion), [Orange integration announcement](https://tribune.com.pk/story/2584617/karachis-edhi-orange-line-linked-with-green-line) and [Sindh Assembly BRT status](https://pas.gov.pk/business/questios-details/33/2019): confirm broad status only; no precise stop sequence, real-time positions or fare imported.
+- W-11 minibus [Arab News historical reporting](https://www.arabnews.pk/pakistan/iconic-w-11-bride-buses-struggle-to-survive-as-modern-transit-reshapes-pakistans-biggest-city-2624815) corroborates North Karachi–Keamari service in 2025, not today's Ahsanabad curb or the Chingchi variant.
+- Marwat [older route description](https://www.paksafar.com/public/blog/marwat-bus-route-karachi) and [community listing](https://www.rastayaar.com/routes/marwat) support an approximate Hawksbay–Shireen Jinnah corridor, while [other community listing](https://mnzil.app/vehicles/Marwat) adds Bhudni Goth. A [2026 terminal report](https://karachiobserver.com/karachi/heavy-police-deployment-sparks-tension-at-shireen-jinnah-colony-bus-stand/) raises additional uncertainty. No route or fare approved.
+- G-7 minibus [community source](https://www.rastayaar.com/areas/gulshan-ghazi) and [another source](https://mnzil.app/vehicles/G-7) are candidates, not proof of current route operation. G-7 Chingchi is distinct. 
+- [Public social discussion](https://www.reddit.com/r/karachi/comments/1fsqpf7) mentions Ranchore Line but does not establish the user-described Machi Market–Ranchore Line–Lasbela trip. It remains provisional, with no waiting signals or vehicle tracking.
+
+## Reuse and publish gate
+The uploaded informal dataset labels sources unofficial/no clear license and OSM attribution/share-alike. [PakBus terms](https://pakbus.app/data) require permission for revenue-generating use. HopLane plans future ads; commercial reuse clearance is needed. Do not copy raw datasets, route geometry, or guessed stops into the runtime database. The adjacent CSV records independently checked public factual route-level metadata only, not a raw dataset. Retain evidence, accurate boarding pins for each direction, observed/official operating schedule, fare information, route access eligibility and source rights before import. Use approved routes only after the existing admin review and data validation gates. Unverified route rows and all stops remain in the user's original private verification files. The research branch is normal project work and not evidence of in-event competition creation.
+
+First manual check: R12 actual departure toward Lucky Star (Memon Goth, Chaman Colony, or another point); ask for a boarding landmark and direction if known firsthand. If uncertain use an independently familiar EV3 stop. For shared transport, confirm two separate Ranchore Line dropoff/boarding landmarks and fare estimates. No special trip required.
