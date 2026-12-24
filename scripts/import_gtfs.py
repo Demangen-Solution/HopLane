@@ -37,6 +37,10 @@ def convert(z,agency,source,verified_at):
         try:
             seq=sorted(items,key=lambda v:int(v['stop_sequence']));ids=tuple(v['stop_id'] for v in seq)
             if len(ids)<2 or len(set(ids))!=len(ids) or any(i not in all_stops for i in ids): skipped+=1;continue
+            # This graph has no per-stop pickup/drop-off restrictions. Reject
+            # unsupported trips rather than turning forbidden stops into travel advice.
+            if any(v.get(k,'') not in ('','0') for v in seq for k in ('pickup_type','drop_off_type')):
+                skipped+=1;continue
             pattern=(rid,t.get('direction_id',''),ids)
             if pattern in seen:continue
             mins=[math.ceil((seconds(b['arrival_time'])-seconds(a['departure_time']))/60) for a,b in zip(seq,seq[1:])]
