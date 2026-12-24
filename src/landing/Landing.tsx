@@ -151,7 +151,7 @@ export default function Landing() {
 
         <section className="end">
           <h2>Try a trip now</h2>
-          <p>Planning needs no account. Pick two stops and see which buses join them.</p>
+          <p>Pick two stops, areas or places and see which buses join them. The account is free.</p>
           <Go to="/plan" className="cta">Open the planner</Go>
         </section>
       </div>
