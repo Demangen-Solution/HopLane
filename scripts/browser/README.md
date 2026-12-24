@@ -9,6 +9,7 @@ node scripts/browser/check-shared.mjs
 node scripts/browser/check-family.mjs
 node scripts/browser/check-responsive.mjs
 node scripts/browser/check-demo.mjs
+node scripts/browser/check-install.mjs
 node scripts/browser/offline-shell.mjs ./dist
 ```
 

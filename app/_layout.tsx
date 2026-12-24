@@ -3,6 +3,7 @@ import { Platform, View, useWindowDimensions } from "react-native";
 import { useFonts } from "expo-font";
 import { Stack, usePathname } from "expo-router";
 import AppTabs, { activeTab } from "../src/ui/AppTabs";
+import InstallBanner from "../src/ui/InstallBanner";
 import { color, fontFiles } from "../src/ui/theme";
 import { DemoSessionProvider } from "../src/demo/session";
 import { AuthProvider, useAuth } from "../src/auth/AuthProvider";
@@ -59,15 +60,18 @@ function Frame() {
   const tab = activeTab(usePathname(), !web);
   const side = useWindowDimensions().width >= 900;
   return (
-    <View style={{ flex: 1, flexDirection: side ? "row-reverse" : "column", backgroundColor: color.sheet }}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.sheet } }}>
-          {Object.entries(titles).map(([name, title]) => (
-            <Stack.Screen key={name} name={name} options={{ title }} />
-          ))}
-        </Stack>
+    <View style={{ flex: 1 }}>
+      <InstallBanner />
+      <View style={{ flex: 1, flexDirection: side ? "row-reverse" : "column", backgroundColor: color.sheet }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.sheet } }}>
+            {Object.entries(titles).map(([name, title]) => (
+              <Stack.Screen key={name} name={name} options={{ title }} />
+            ))}
+          </Stack>
+        </View>
+        {tab && <AppTabs active={tab} side={side} />}
       </View>
-      {tab && <AppTabs active={tab} side={side} />}
     </View>
   );
 }
