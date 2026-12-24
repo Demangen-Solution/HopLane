@@ -2,7 +2,11 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { AppState, Platform } from "react-native";
 import type { Session } from "@supabase/supabase-js";
 import { supabase, authConfigured } from "./client";
-import { parseProfile, type AccountProfile } from "./validation";
+import {
+  keepsLoadedProfile,
+  parseProfile,
+  type AccountProfile,
+} from "./validation";
 type AuthContextValue = {
   configured: boolean;
   initializing: boolean;
@@ -36,7 +40,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         event === "SIGNED_IN" ||
         event === "USER_UPDATED"
       ) {
-        setLoaded(null);
+        // Re-verify in the background; clearing a still-valid profile would
+        // unmount the open screen and lose whatever the person was typing.
+        setLoaded((current) =>
+          keepsLoadedProfile(event, current?.owner, next?.user.id)
+            ? current
+            : null,
+        );
         setRevision((r) => r + 1);
       }
     });
@@ -57,7 +67,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const client = supabase;
     if (!client || !userId) return;
     let cancelled = false;
-    setLoaded(null);
+    // A failed background re-check keeps this account's last verified profile;
+    // the server still authorizes every action on its own.
+    const settle = (result: NonNullable<typeof loaded>, failed: boolean) =>
+      setLoaded((current) =>
+        failed && current?.owner === userId && current.row ? current : result,
+      );
+    setLoaded((current) => (current?.owner === userId ? current : null));
     void (async () => {
       try {
         const { data, error } = await client
@@ -67,21 +83,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           .maybeSingle();
         if (cancelled) return;
         const row = error ? null : parseProfile(data, userId);
-        setLoaded({
-          owner: userId,
-          row,
-          error: row
-            ? null
-            : "Verified profile unavailable. Retry after connecting; restricted actions remain disabled.",
-        });
+        settle(
+          {
+            owner: userId,
+            row,
+            error: row
+              ? null
+              : "Verified profile unavailable. Retry after connecting; restricted actions remain disabled.",
+          },
+          !!error,
+        );
       } catch {
         if (!cancelled)
-          setLoaded({
-            owner: userId,
-            row: null,
-            error:
-              "Could not load profile. Restricted actions remain disabled.",
-          });
+          settle(
+            {
+              owner: userId,
+              row: null,
+              error:
+                "Could not load profile. Restricted actions remain disabled.",
+            },
+            true,
+          );
       }
     })();
     return () => {

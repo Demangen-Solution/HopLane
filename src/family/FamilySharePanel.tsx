@@ -25,6 +25,7 @@ export default function FamilySharePanel({
   connected,
   fix,
   now,
+  clockOffset = 0,
 }: {
   owner: string;
   trip: string;
@@ -32,6 +33,7 @@ export default function FamilySharePanel({
   connected: boolean;
   fix: Position | null;
   now: number;
+  clockOffset?: number;
 }) {
   const [mode, setMode] = useState<ShareMode>("progress"),
     [minutes, setMinutes] = useState("30"),
@@ -86,7 +88,12 @@ export default function FamilySharePanel({
     const controller = new AbortController();
     position.current = controller;
     last.current = fix.observedAt;
-    void publishPosition(owner, trip, fix, controller.signal)
+    void publishPosition(
+      owner,
+      trip,
+      { ...fix, observedAt: fix.observedAt + clockOffset },
+      controller.signal,
+    )
       .catch(() => {
         if (!controller.signal.aborted && mounted.current) {
           setPublishing(false);
@@ -97,7 +104,7 @@ export default function FamilySharePanel({
         if (position.current === controller) position.current = null;
       });
     // Abort an in-flight request when consent changes, the screen leaves focus or expiry passes.
-  }, [publishing, grant, active, connected, fix, now, owner, trip]);
+  }, [publishing, grant, active, connected, fix, now, clockOffset, owner, trip]);
   useEffect(
     () => () => {
       position.current?.abort();

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   parsePublicConfig,
   parseProfile,
+  keepsLoadedProfile,
   canOperateDriver,
   canOperateAdmin,
   validateAccountForm,
@@ -101,4 +102,30 @@ test("interrupted secure write preserves previous session", async () => {
   rejectNextChunk = true;
   await assert.rejects(store.setItem("session", "new"));
   assert.equal(await store.getItem("session"), "original");
+});
+test("tab refocus keeps the open account's profile; sign-out or another account clears it", () => {
+  assert.equal(keepsLoadedProfile("SIGNED_IN", "p", "p"), true);
+  assert.equal(keepsLoadedProfile("USER_UPDATED", "p", "p"), true);
+  assert.equal(keepsLoadedProfile("SIGNED_IN", "p", "other"), false);
+  assert.equal(keepsLoadedProfile("SIGNED_IN", undefined, "p"), false);
+  assert.equal(keepsLoadedProfile("SIGNED_OUT", "p", undefined), false);
+  assert.equal(keepsLoadedProfile("SIGNED_OUT", "p", "p"), false);
+});
+test("damaged saved session is dropped so sign-in works; a locked device still reports an error", async () => {
+  const backing = memorySessionStorage();
+  const store = chunkedSecureStorage(backing);
+  for (const damage of ["not json", "null", '{"version":1,"generation":"abc","count":2}']) {
+    await backing.setItem("session", damage);
+    assert.equal(await store.getItem("session"), null);
+    await backing.setItem("session", damage);
+    await store.setItem("session", "fresh");
+    assert.equal(await store.getItem("session"), "fresh");
+  }
+  const locked = chunkedSecureStorage({
+    ...backing,
+    getItem: async () => {
+      throw Error("device locked");
+    },
+  });
+  await assert.rejects(locked.getItem("session"), /device locked/);
 });

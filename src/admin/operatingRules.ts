@@ -2,7 +2,7 @@ export function parseOperatingRules(v: Record<string, string>, now = Date.now())
   const route = v.route?.trim(), from = v.from?.trim(), to = v.to?.trim();
   const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
   if (!route || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(route)) throw Error("Enter a route UUID.");
-  if (!from || !to || !time.test(from) || !time.test(to) || to <= from) throw Error("Enter an opening and later closing time (HH:MM, Karachi).");
+  if (!from || !to || !time.test(from) || !time.test(to) || to === from) throw Error("Enter different opening and closing times (HH:MM, Karachi). A closing time before the opening time means the next day.");
   const days = (v.days ?? "").split(",").map(x=>x.trim());
   if (!days.length || days.some(x=>!/^[0-6]$/.test(x)) || new Set(days).size !== days.length) throw Error("Enter unique days 0–6, comma-separated (Sunday=0).");
   const waitRaw = v.wait?.trim() ?? "";

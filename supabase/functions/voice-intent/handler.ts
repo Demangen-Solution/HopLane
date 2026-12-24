@@ -5,7 +5,8 @@ import {
   validateTranscript,
 } from "../_shared/voiceIntent.ts";
 
-import { providerConfigured, type AiProviderConfig } from "../_shared/aiProvider.ts";
+import { voiceQuota } from "../_shared/voiceQuota.ts";
+import { logFailure, providerConfigured, providerError, type AiProviderConfig } from "../_shared/aiProvider.ts";
 
 export type Config = AiProviderConfig & {
   supabaseUrl: string;
@@ -22,8 +23,7 @@ export function createHandler(
   transport: Transport = fetch,
   now = Date.now,
 ) {
-  // Best-effort per-isolate guard only. A shared rate limiter and provider quota
-  // are required before production exposure.
+  // Cheap per-isolate guard in front of the shared database allowance.
   const requests = new Map<string, { count: number; expires: number }>();
   function allowed(userId: string): boolean {
     const current = now();
@@ -128,6 +128,13 @@ export function createHandler(
         return reply(401, { error: "Sign-in required." });
       if (!allowed(user.id))
         return reply(429, { error: "Please try again later." });
+      const quota = await voiceQuota(config, token, "intent", transport);
+      if (quota === "limited")
+        return reply(429, { error: "Please try again later." });
+      if (quota !== "ok")
+        return reply(503, {
+          error: "Voice extraction unavailable. Enter destination manually.",
+        });
       // Only the transcript is sent to the configured AI provider.
       // Never forward user token, account information or location metadata.
       if (config.provider === "openrouter") {
@@ -143,7 +150,7 @@ export function createHandler(
             provider:{require_parameters:true,data_collection:"deny",allow_fallbacks:false},
           }),
         });
-        if (!result.ok) throw new Error("Provider unavailable.");
+        if (!result.ok) throw await providerError(config.provider, result);
         const data=await result.json();
         if (!Array.isArray(data?.choices) || data.choices.length!==1) throw new Error("Unexpected output.");
         const choice=data.choices[0];
@@ -166,7 +173,7 @@ export function createHandler(
             max_output_tokens:512,
           }),
         });
-        if (!result.ok) throw new Error("Provider unavailable.");
+        if (!result.ok) throw await providerError(config.provider, result);
         const data = await result.json();
         if (data?.status !== "completed" || !Array.isArray(data.output)) throw new Error("Incomplete output.");
         const parts = data.output.filter((item:{type?:unknown;role?:unknown})=>item.type==="message"&&item.role==="assistant").flatMap((item:{status?:unknown;content?:unknown})=>{
@@ -205,10 +212,7 @@ export function createHandler(
           }),
         },
       );
-      if (!result.ok)
-        return reply(502, {
-          error: "Voice extraction unavailable. Enter destination manually.",
-        });
+      if (!result.ok) throw await providerError(config.provider, result);
       const data = await result.json();
       const candidate = data?.candidates?.[0];
       if (candidate?.finishReason !== "STOP")
@@ -221,7 +225,8 @@ export function createHandler(
         .join("");
       const intent = validateIntent(JSON.parse(text), transcript);
       return reply(200, { intent, requiresConfirmation: true });
-    } catch {
+    } catch (error) {
+      logFailure("voice-intent", error);
       return reply(502, {
         error: "Voice extraction unavailable. Enter destination manually.",
       });

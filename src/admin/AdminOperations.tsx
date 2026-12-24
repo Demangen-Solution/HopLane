@@ -119,8 +119,11 @@ function number(
   max: number,
   integer = false,
 ) {
-  const n = Number(required(v, key));
+  const raw = required(v, key);
+  const n = Number(raw);
   if (
+    // Plain decimals only: Number() would also accept 0x10 and 1e3.
+    !/^-?\d+(?:\.\d+)?$/.test(raw) ||
     !Number.isFinite(n) ||
     n < min ||
     n > max ||
@@ -286,6 +289,8 @@ export function AdminOperations({
         {(Object.keys(fields) as Action[]).map((a) => (
           <Pressable
             key={a}
+            accessibilityRole="button"
+            accessibilityState={{ selected: a === action }}
             disabled={busy}
             onPress={() => {
               setAction(a);

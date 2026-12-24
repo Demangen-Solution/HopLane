@@ -11,6 +11,7 @@ import {
 import { useAuth } from "../src/auth/AuthProvider";
 import { supabase } from "../src/auth/client";
 import { parsePublicConfig } from "../src/auth/validation";
+import { RpcError } from "../src/tracking/rpc";
 import {
   startDriverTracking,
   stopDriverTracking,
@@ -152,10 +153,12 @@ function DriverPanel() {
       setMessage(
         "Shift started. Keep the visible tracking notification active.",
       );
-    } catch {
+    } catch (e) {
       setMessage(
         Platform.OS === "web"
           ? "Background tracking requires the installed native app."
+          : e instanceof RpcError && e.alreadyOnShift
+            ? "You or this bus already have an open shift. Stop that shift first, or ask an administrator."
           : "Could not start tracking. Verify permissions, assignment and connection.",
       );
     } finally {
@@ -199,6 +202,8 @@ function DriverPanel() {
       {buses.map((b) => (
         <Pressable
           key={b.id}
+          accessibilityRole="button"
+          accessibilityState={{ selected: vehicle?.id === b.id }}
           disabled={busy || !!status?.active}
           onPress={() => setVehicle(b)}
           style={s.card}

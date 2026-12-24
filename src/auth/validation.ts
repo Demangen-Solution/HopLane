@@ -36,6 +36,17 @@ export function parsePublicConfig(
     return null;
   }
 }
+/** Supabase re-emits SIGNED_IN for the same account whenever a browser tab
+ * regains focus. Only a different account, or sign-out, invalidates a profile. */
+export function keepsLoadedProfile(
+  event: string,
+  loadedOwner: string | undefined,
+  nextOwner: string | undefined,
+) {
+  return (
+    event !== "SIGNED_OUT" && !!nextOwner && loadedOwner === nextOwner
+  );
+}
 export function parseProfile(
   data: unknown,
   expectedId: string,

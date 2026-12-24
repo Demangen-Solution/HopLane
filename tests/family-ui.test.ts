@@ -97,3 +97,13 @@ test("viewer validates progress and discards identity, stale or malformed privat
   assert.equal(parseSnapshot({ ...fresh, completed_legs: 4 }, now), null);
   assert.equal(parseSnapshot(null, now), null);
 });
+test("a viewer whose clock is slightly behind still sees the trip", () => {
+  const at = (ms: number) => ({
+    status: "active",
+    completed_legs: 1,
+    total_legs: 3,
+    location: { lat: 24.8, lon: 67.1, observed_at: new Date(now + ms).toISOString(), fresh: true },
+  });
+  assert.equal(parseSnapshot(at(10000), now)?.location?.observedAt, now);
+  assert.equal(parseSnapshot(at(600000), now), null);
+});

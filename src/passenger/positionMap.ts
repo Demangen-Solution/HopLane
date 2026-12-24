@@ -13,6 +13,8 @@ export type PositionMapProps = {
   fix: Fix | null;
   connected: boolean;
   now: number;
+  /** Device time corrected to the server clock; bus fixes are compared to it. */
+  serverNow?: number;
 };
 export type MarkerPoint = Point & {
   key: string;
@@ -33,6 +35,7 @@ export function mapMarkers({
   fix,
   connected,
   now,
+  serverNow = now,
 }: PositionMapProps): MarkerPoint[] {
   const result: MarkerPoint[] = [];
   if (validPoint(target))
@@ -65,9 +68,9 @@ export function mapMarkers({
     )
       continue;
     const observedAt = Date.parse(v.position.observedAt);
-    if (!Number.isFinite(observedAt) || observedAt > now + 5000) continue;
+    if (!Number.isFinite(observedAt) || observedAt > serverNow + 5000) continue;
     seen.add(v.id);
-    const fresh = connected && freshVehicle(v, now);
+    const fresh = connected && freshVehicle(v, serverNow);
     result.push({
       ...v.position,
       key: "bus:" + v.id,

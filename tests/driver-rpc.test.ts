@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { trackingRpc, RpcError } from "../src/tracking/rpc.ts";
+import { trackingRpc, RpcError, endsShift } from "../src/tracking/rpc.ts";
 const config = {
   url: "https://example.supabase.co",
   publicKey: "test-key",
@@ -83,5 +83,51 @@ test("lease uses exact confirmed server expiry", async () => {
     );
   } finally {
     globalThis.fetch = old;
+  }
+});
+test("one rejected GPS sample keeps the shift; lost authorization ends it", async () => {
+  const old = globalThis.fetch;
+  const failure = async (status: number, message: string) => {
+    globalThis.fetch = async () => Response.json({ code: "P0001", message }, { status });
+    try {
+      await trackingRpc(config, "publish_vehicle_position", { p_shift: "shift" });
+    } catch (e) {
+      return e;
+    }
+    assert.fail("request should fail");
+  };
+  try {
+    // Exact texts raised by migration 002 publish_vehicle_position.
+    const stale = await failure(400, "invalid or stale position");
+    assert.equal(endsShift(stale), false);
+    assert(stale instanceof RpcError && stale.invalidPosition);
+    assert(!stale.message.includes("stale"));
+    assert.equal(endsShift(await failure(400, "active assigned shift required")), true);
+    for (const status of [401, 403, 404])
+      assert.equal(endsShift(await failure(status, "invalid or stale position")), true);
+    assert.equal(endsShift(await failure(503, "down")), false);
+    assert.equal(endsShift(new TypeError("network")), false);
+  } finally {
+    globalThis.fetch = old;
+  }
+});
+test("an already open shift is reported as such, without server text", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () =>
+    Response.json({ message: "already on shift" }, { status: 400 });
+  try {
+    await assert.rejects(
+      trackingRpc(
+        { url: "https://p.test", publicKey: "k", accessToken: "t" },
+        "start_bus_shift",
+        {},
+      ),
+      (e: unknown) =>
+        e instanceof RpcError &&
+        e.alreadyOnShift &&
+        !e.message.includes("shift"),
+    );
+  } finally {
+    globalThis.fetch = original;
   }
 });

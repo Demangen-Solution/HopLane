@@ -116,8 +116,11 @@ export function parseSnapshot(
       typeof p.fresh !== "boolean"
     )
       return null;
-    const observedAt = Date.parse(p.observed_at);
-    if (!number(observedAt, now - 600000, now + 5000)) return null;
+    const reported = Date.parse(p.observed_at);
+    // The server rejects future fixes, so a slightly later time means this
+    // viewer's clock is behind. Show it as just now instead of a dead link.
+    if (!number(reported, now - 600000, now + 300000)) return null;
+    const observedAt = Math.min(reported, now);
     location = {
       lat: p.lat,
       lon: p.lon,

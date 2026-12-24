@@ -1,3 +1,4 @@
+import { serverClockOffset } from "../passenger/activeTrip.ts";
 export type Upcoming = {
   shiftId: string;
   checkedAt: string;
@@ -57,6 +58,22 @@ export function parseUpcoming(
   )
     return null;
   return v as unknown as Upcoming;
+}
+/** `checkedAt` is stamped by the server and `observedAt` by this phone. Move the
+ * server stamp onto the phone's clock so a wrong clock cannot mute the alerts. */
+export function onDeviceClock(
+  v: Upcoming | null,
+  requestedAt: number,
+  receivedAt: number,
+): Upcoming | null {
+  if (!v) return null;
+  const offset = serverClockOffset(v.checkedAt, requestedAt, receivedAt);
+  return offset
+    ? {
+        ...v,
+        checkedAt: new Date(Date.parse(v.checkedAt) - offset).toISOString(),
+      }
+    : v;
 }
 export function freshUpcoming(v: Upcoming | null | undefined, now: number) {
   return (

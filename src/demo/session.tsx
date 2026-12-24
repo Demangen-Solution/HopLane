@@ -15,7 +15,7 @@ import {
 } from "../domain/smartStop";
 import type { WaitIntent, Vehicle } from "../domain/smartStop";
 import { estimateEta } from "../domain/eta";
-import { awardTrip, walletBalance } from "../domain/rewards";
+import { awardTrip } from "../domain/rewards";
 import type { Credit } from "../domain/rewards";
 import { demoStops, demoDestination } from "./fixtures";
 import { offlineCache } from "../offline";
@@ -120,7 +120,8 @@ function useSession() {
     eta: estimateEta(
       [
         {
-          at: model.lastUpdate,
+          // The simulated bus keeps reporting for as long as the demo is online.
+          at: model.online ? Date.now() : model.lastUpdate,
           accuracyMeters: 8,
           distanceAlongMeters: model.distanceAlong,
         },

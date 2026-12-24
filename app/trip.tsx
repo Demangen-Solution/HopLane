@@ -226,17 +226,5 @@ const s = StyleSheet.create({
     padding: 14,
     alignItems: "center",
   },
-  track: {
-    height: 38,
-    backgroundColor: "#DDECE3",
-    borderRadius: 10,
-    justifyContent: "center",
-  },
-  bus: {
-    position: "absolute",
-    backgroundColor: "#C8F56B",
-    padding: 5,
-    borderRadius: 9,
-  },
   notice: { color: dark, fontWeight: "700", lineHeight: 22 },
 });

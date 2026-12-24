@@ -2,20 +2,20 @@
 
 Browser/native planner always offers editable text and explicit exact destination confirmation. On supported browsers, the optional speech service transcribes only after the passenger starts speaking; this path does not record audio in HopLane. Native Android can record a short clip with explicit microphone permission and send only after confirmation, separately from the text intent request.
 
-Server functions authenticate with Supabase Auth, apply bounded input and per-isolate rate limits, and forward only the necessary transcript or audio. The configured AI provider returns suggestions, never routes, geocodes, booking actions or live transport claims. The strict extraction validator rejects unexpected fields, invented quote snippets and invalid ranges, but numeric interpretation still requires passenger review.
+Server functions authenticate with Supabase Auth, apply bounded input, a per-isolate rate limit and a shared database allowance (migration 020: per person 5 text or 3 audio calls a minute, 60 or 40 a day, and 1,000 of each kind a day for everyone), and forward only the necessary transcript or audio. The configured AI provider returns suggestions, never routes, geocodes, booking actions or live transport claims. The strict extraction validator rejects unexpected fields, invented quote snippets and invalid ranges, but numeric interpretation still requires passenger review.
 
 ## Server-side secrets
 
 Set these in your own Supabase project Edge Function secrets (not Expo public variables, source files, or chat):
 
 - `AI_PROVIDER=openai` (default). Set `OPENAI_API_KEY`, `OPENAI_INTENT_MODEL` (an available model supporting Responses API Structured Outputs), and `OPENAI_AUDIO_MODEL` (an available file-transcription model).
-- Optional alternative: explicitly set `AI_PROVIDER=openrouter`, `OPENROUTER_API_KEY`, `OPENROUTER_INTENT_MODEL` (explicit structured-output model), and `OPENROUTER_AUDIO_MODEL` (explicit compatible M4A transcription model). Check model availability, spend limits and retention settings. Never use an automatic model slug.
+- Optional alternative: explicitly set `AI_PROVIDER=openrouter`, `OPENROUTER_API_KEY`, `OPENROUTER_INTENT_MODEL` (explicit structured-output model), and `OPENROUTER_AUDIO_MODEL` (explicit compatible M4A transcription model). Check model availability, spend limits and retention settings. Never use an automatic model slug. The functions only use endpoints that do not train on the request, so free models usually fail with "No endpoints found matching your data policy"; use a paid model with a small spend limit. The function log shows why a provider refused a call.
 - Optional alternative: explicitly set `AI_PROVIDER=gemini` and `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_AUDIO_MODEL`. Never fall back to an unconfigured or differently selected provider.
 - `VOICE_ALLOWED_ORIGINS`: comma-separated exact web origins for the text intent function. Supabase provides `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
 
 OpenAI text uses `POST /v1/responses`, strict JSON schema, `store:false`, and requires a completed non-refusal response. OpenAI audio uses `POST /v1/audio/transcriptions` multipart with M4A file, after in-memory lossless container remux of the allowed mono AAC-LC ADTS recording. Unsupported audio returns manual text fallback instead of sending mislabeled content.
 
-No API key or actual live provider call was used in testing. Configure a distributed quota and provider spend limit before production. Data retention depends on provider/account policy; `store:false` is not a guarantee of zero retention. Review disclosures, CORS, live auth, live output, exact destination resolution and physical microphone behavior before deployment.
+No API key or actual live provider call was used in testing. Apply migration 020 before deploying these functions; without it they refuse every request. Set a provider spend limit before production. Data retention depends on provider/account policy; `store:false` is not a guarantee of zero retention. Review disclosures, CORS, live auth, live output, exact destination resolution and physical microphone behavior before deployment.
 
 Official references:
 - https://developers.openai.com/api/docs/guides/structured-outputs

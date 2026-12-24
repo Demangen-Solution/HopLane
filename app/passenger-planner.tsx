@@ -23,6 +23,7 @@ import {
   parseTripId,
   planCatalogue,
   startArgs,
+  tripRejection,
 } from "../src/catalogue/planner";
 import type { Coord, Plan, Preference, Stop } from "../src/domain/routeEngine";
 
@@ -69,10 +70,11 @@ function StopPicker({
   selected?: string;
   onSelect: (stop: Stop) => void;
   disabled: boolean;
-  suggestion?: string;
+  suggestion?: { text: string } | null;
 }) {
   const [query, setQuery] = useState("");
-  useEffect(()=>{if(suggestion!==undefined)setQuery(suggestion);},[suggestion]);
+  // A new object each time, so repeating the same words applies them again.
+  useEffect(()=>{if(suggestion)setQuery(suggestion.text);},[suggestion]);
   const hits = stops.filter((st) =>
     st.name.toLowerCase().includes(query.toLowerCase().trim()),
   );
@@ -122,7 +124,7 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
     [plans, setPlans] = useState<Plan[]>([]),
     [criteria, setCriteria] = useState<Criteria | null>(null),
     [selected, setSelected] = useState<number | null>(null),
-    [destinationSuggestion,setDestinationSuggestion]=useState(""),
+    [destinationSuggestion,setDestinationSuggestion]=useState<{text:string}|null>(null),
     [tripId, setTripId] = useState<string | null>(null);
   const [cached, setCached] = useState(false);
   const lock = useRef(false);
@@ -214,6 +216,15 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
               } as never)
             }
           />
+          <Button
+            title="Plan another trip"
+            onPress={() => {
+              // The server still refuses a second trip while one is active.
+              pendingTrip.current = false;
+              edit();
+              setTripId(null);
+            }}
+          />
         </View>
       ) : (
         <>
@@ -264,9 +275,9 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                   }}
                 />
                 <TravelQuestionAudio stage="destination" />
-                {!offlineOnly && <VoiceDestination onUse={(text)=>{edit();setDestination(null);setDestinationSuggestion(text);}} onIntent={(intent)=>{
+                {!offlineOnly && <VoiceDestination onUse={(text)=>{edit();setDestination(null);setDestinationSuggestion({text});}} onIntent={(intent)=>{
                   edit();setDestination(null);
-                  if(intent.destinationText)setDestinationSuggestion(intent.destinationText);
+                  if(intent.destinationText)setDestinationSuggestion({text:intent.destinationText});
                   if(intent.budgetPkr!==null)setBudget(String(intent.budgetPkr));
                   if(intent.maxMinutes!==null)setMinutes(String(intent.maxMinutes));
                   if(intent.preference!==null)setPreference(intent.preference);
@@ -418,7 +429,7 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                       void run(async () => {
                         if (pendingTrip.current)
                           throw new Error(
-                            "Previous trip submission is unresolved. Check your account before retrying.",
+                            "Previous trip submission is unresolved. Tap Resume active trip to check it before retrying.",
                           );
                         const latest = await loadCatalogue();
                         if (
@@ -446,15 +457,20 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                         if (!supabase) throw new Error("Service unavailable");
                         const { data: authState } = await supabase.auth.getSession();
                         if (authState.session?.user.id !== accountId) throw new Error("Account changed; reopen the planner.");
+                        const args = startArgs(matching, criteria);
                         pendingTrip.current = true;
-                        const { data, error } = await supabase.rpc(
+                        const { data, error, status } = await supabase.rpc(
                           "start_transit_trip",
-                          startArgs(matching, criteria),
+                          args,
                         );
-                        if (error)
+                        if (error) {
+                          const rejected = tripRejection(status, error.message);
+                          if (rejected) pendingTrip.current = false;
                           throw new Error(
-                            "Trip creation could not be confirmed. Check your account before starting another trip.",
+                            rejected ??
+                              "Trip creation could not be confirmed. Tap Resume active trip to check before starting another trip.",
                           );
+                        }
                         setTripId(parseTripId(data));
                       })
                     }
