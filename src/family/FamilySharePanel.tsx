@@ -255,7 +255,10 @@ export default function FamilySharePanel({
                 Location is published only while this screen is focused, the
                 trip is active, and fresh passenger GPS is available. If you
                 leave, pause or lose service, the last position may remain
-                visible temporarily until expiry or revocation.
+                visible temporarily until expiry or revocation. Older unexpired
+                location links for this same trip also receive new shared GPS
+                positions. Revoke all family links first to stop earlier
+                recipients from seeing future updates.
               </Text>
               <Pressable
                 accessibilityRole="button"
