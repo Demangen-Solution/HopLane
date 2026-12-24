@@ -45,7 +45,7 @@ async function check(name, fn) {
 }
 const A = { latitude: 24.86, longitude: 67.1, accuracy: 8 };
 const C = { latitude: 24.88, longitude: 67.12, accuracy: 8 };
-/** One isolated browser: auth is memory-only, so screens change in-app. */
+/** One isolated browser: each has its own session. */
 async function open(width, { clockOffset = 0 } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, permissions: ["geolocation"], geolocation: A, serviceWorkers: "block" });
   context.setDefaultTimeout(7000);
@@ -155,14 +155,11 @@ try {
     await guest.see("Could not sign in. Check your email, password and email confirmation.");
   });
   await check("signed out: planner, driver, admin and trip screens stay closed", async () => {
-    await guest.page.goto(base + "/passenger-planner");
-    await guest.see("Sign in with a verified profile to plan a trip.");
-    await guest.page.goto(base + "/verified-driver");
-    await guest.see("Verified driver access required.");
-    await guest.page.goto(base + "/admin");
-    await guest.see("Verified admin access required.");
-    await guest.page.goto(base + `/active-trip?tripId=${rider.id}`);
-    await guest.see("Sign in to view your own trip.");
+    for (const path of ["/", "/plan", "/trip", "/shared-transport", "/passenger-planner", "/verified-driver", "/driver", "/admin", `/active-trip?tripId=${rider.id}`]) {
+      await guest.page.goto(base + path);
+      if (path === "/") await guest.see("Find my bus");
+      else await guest.see("Sign in to use HopLane");
+    }
   });
   await check("signed out: unknown address shows a not-found screen, not a crash", async () => {
     await guest.page.goto(base + "/no-such-page");
@@ -518,7 +515,10 @@ try {
     await shared.button("Confirm places & find verified routes").click();
   };
   await check("shared: verified guidance is found and stepped through", async () => {
+    await shared.login("rider@example.test");
+    await shared.see("Verified account role: passenger");
     await shared.page.goto(base + "/shared-transport");
+    await shared.button("Confirm places & find verified routes").waitFor();
     assert(await shared.button("Confirm places & find verified routes").isDisabled());
     await search("Alpha Stop", "Beta Stop");
     await shared.see("Verified static guidance • not live");
@@ -555,12 +555,11 @@ try {
   // ---------- Sign-out ----------
   await check("account: sign out closes protected screens", async () => {
     await phone.page.goto(base + "/account");
-    await phone.login("rider@example.test");
+    await phone.see("Verified account role: passenger"); // still signed in after opening the address again
     await phone.button("Sign out").click();
     await phone.see("Signed out.");
-    await phone.home();
-    await phone.button("Live routes with bus tracking").click();
-    await phone.see("Sign in with a verified profile to plan a trip.");
+    await phone.page.goto(base + "/passenger-planner");
+    await phone.see("Sign in to use HopLane");
   });
   await check("account: the only admin cannot delete themselves", async () => {
     await phone.login("admin@example.test");

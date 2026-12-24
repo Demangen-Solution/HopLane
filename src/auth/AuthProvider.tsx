@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { AppState, Platform } from "react-native";
 import type { Session } from "@supabase/supabase-js";
 import { supabase, authConfigured } from "./client";
+import { offlineStorage } from "../offline/storage";
 import {
   keepsLoadedProfile,
   parseProfile,
@@ -9,6 +10,8 @@ import {
 } from "./validation";
 type AuthContextValue = {
   configured: boolean;
+  /** Signed in, or signed in here before and now without internet. */
+  member: boolean;
   initializing: boolean;
   session: Session | null;
   profile: AccountProfile | null;
@@ -16,10 +19,15 @@ type AuthContextValue = {
   profileError: string | null;
   refreshProfile: () => void;
 };
+// Only opens the public planner offline. The server checks every request on its own.
+const memberKey = "hoplane:member";
+const rememberMember = (yes: boolean) =>
+  void (yes ? offlineStorage.setItem(memberKey, "1") : offlineStorage.removeItem(memberKey)).catch(() => {});
 const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [initializing, setInitializing] = useState(authConfigured);
+  const [offlineMember, setOfflineMember] = useState(false);
   const [loaded, setLoaded] = useState<{
     owner: string;
     row: AccountProfile | null;
@@ -33,8 +41,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       data: { subscription },
     } = client.auth.onAuthStateChange((event, next) => {
       setSession(next);
-      // Handle initial session via official event; callback does not await additional auth calls.
-      setInitializing(false);
+      if (next || event === "SIGNED_OUT") {
+        rememberMember(!!next);
+        setOfflineMember(false);
+      }
+      // An expired session can't be renewed without internet. That is not a sign-out.
+      if (!next && event === "INITIAL_SESSION")
+        setTimeout(() => {
+          void (async () => {
+            const { data, error } = await client.auth.getSession();
+            const before = !data.session && error ? await offlineStorage.getItem(memberKey) : null;
+            setOfflineMember(before === "1");
+          })()
+            .catch(() => {})
+            .finally(() => setInitializing(false));
+        }, 0);
+      else setInitializing(false);
       if (
         event === "SIGNED_OUT" ||
         event === "SIGNED_IN" ||
@@ -115,6 +137,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         configured: authConfigured,
+        member: !!session || offlineMember,
         initializing,
         session,
         profile: matching?.row ?? null,

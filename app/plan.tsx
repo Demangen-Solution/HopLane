@@ -9,8 +9,7 @@ import { karachiRoutes, officialRoutes, unofficialRoutes } from "../src/routes/k
 import { fareText, planTrips } from "../src/routes/planTrips";
 import type { BusTrip, Order } from "../src/routes/planTrips";
 import StopField from "../src/routes/StopField";
-import { startTrip } from "../src/routes/trip";
-import { setTrip } from "../src/routes/tripStore";
+import { beginTrip } from "../src/routes/tripStore";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import VoiceDestination from "../src/components/VoiceDestination";
 import TravelQuestionAudio from "../src/components/TravelQuestionAudio";
@@ -21,7 +20,7 @@ const changes = (trip: BusTrip) =>
 const busIcon = require("../assets/brand/tab-bus.png");
 export default function Home() {
   const router = useRouter();
-  const { profile } = useAuth();
+  const { profile, member } = useAuth();
   const { to } = useLocalSearchParams<{ to?: string }>();
   const wide = useWindowDimensions().width >= 1040;
   const [fromText, setFromText] = useState("");
@@ -68,7 +67,7 @@ export default function Home() {
           style={s.account}
         >
           <Text style={s.accountText} numberOfLines={1}>
-            {profile ? profile.display_name : "Sign in"}
+            {profile ? profile.display_name : member ? "Account" : "Sign in"}
           </Text>
         </Pressable>
       </View>
@@ -249,7 +248,7 @@ export default function Home() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
-                  setTrip(startTrip(plan));
+                  beginTrip(plan);
                   router.push("/trip");
                 }}
                 style={ui.button}

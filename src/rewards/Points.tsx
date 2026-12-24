@@ -1,0 +1,34 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { Pressable, View } from "react-native";
+import { Text } from "../ui/text";
+import { ui } from "../ui/styles";
+import { finishPoints, totalPoints } from "./points";
+const rule = "10 points for a finished trip of 10 minutes or more, up to 4 trips a day. Points have no cash value.";
+/** The person's total, or what a finished trip earned when tripId is given. */
+export default function Points({ tripId }: { tripId?: string }) {
+  const [state, setState] = useState<{ earned: number | null; total: number | null } | "loading">("loading");
+  const load = useCallback(async () => {
+    setState("loading");
+    const earned = tripId ? await finishPoints(tripId).catch(() => null) : null;
+    setState({ earned, total: await totalPoints().catch(() => null) });
+  }, [tripId]);
+  useEffect(() => void load(), [load]);
+  if (state === "loading") return <Text style={ui.note}>Checking your points…</Text>;
+  const failed = state.total === null || (!!tripId && state.earned === null);
+  return (
+    <View style={{ gap: 6 }}>
+      {failed ? (
+        <>
+          <Text style={ui.note}>Couldn't check your points. Connect to the internet and try again.</Text>
+          <Pressable accessibilityRole="button" onPress={load}><Text style={ui.link}>Try again</Text></Pressable>
+        </>
+      ) : (
+        <>
+          {!!tripId && <Text style={ui.title}>{state.earned ? `You earned ${state.earned} points` : "No points for this trip"}</Text>}
+          <Text style={tripId ? undefined : ui.title}>{state.total} HopLane points in total</Text>
+        </>
+      )}
+      <Text style={ui.note}>{rule}</Text>
+    </View>
+  );
+}

@@ -1,6 +1,6 @@
 import type { BusTrip } from "./planTrips.ts";
 /** A trip the rider moves along by hand. Nothing here comes from GPS or a bus. */
-export type Trip = { plan: BusTrip; ride: number; aboard: boolean; status: "active" | "arrived" | "cancelled" };
+export type Trip = { plan: BusTrip; ride: number; aboard: boolean; status: "active" | "arrived" | "cancelled"; pointsId?: string };
 export const startTrip = (plan: BusTrip): Trip => ({ plan, ride: 0, aboard: false, status: "active" });
 export const board = (t: Trip): Trip => (t.status === "active" ? { ...t, aboard: true } : t);
 export function getOff(t: Trip): Trip {
@@ -20,7 +20,7 @@ export function readTrip(saved: string | null): Trip | null {
     const good = Array.isArray(rides) && rides.length > 0 && Number.isInteger(t.ride) && t.ride >= 0 && t.ride < rides.length &&
       Number.isFinite(t.plan.stopCount) && (t.plan.fare === null || (Number.isFinite(t.plan.fare.min) && Number.isFinite(t.plan.fare.max))) &&
       rides.every((r) => [r.code, r.kind, r.from, r.to, r.towards].every(text) && Array.isArray(r.stops) && r.stops.length > 1 && r.stops.every(text));
-    return good ? t : null;
+    return good && (t.pointsId === undefined || text(t.pointsId)) ? t : null;
   } catch {
     return null;
   }

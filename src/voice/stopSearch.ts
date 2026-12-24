@@ -50,6 +50,13 @@ const common = new Set(
   "chowrangi chowk mor more stop bus colony town road goth market station sector block no number phase hospital masjid".split(" ").map(sound),
 );
 
+const known = new Map<string, string[]>();
+/** Thousands of names are compared on every keystroke, so each is worked out once. */
+function nameSounds(name: string): string[] {
+  let found = known.get(name);
+  if (!found) known.set(name, (found = sounds(name)));
+  return found;
+}
 function sounds(text: string): string[] {
   return text
     .toLowerCase()
@@ -100,7 +107,7 @@ export function findStops<T extends { name: string }>(stops: T[], query: string)
   if (!typed || exact.length) return typed ? exact.sort((a, b) => at(a) - at(b)) : exact;
   const spoken = sounds(typed);
   return stops
-    .map((stop) => ({ stop, score: score(spoken, sounds(stop.name)) }))
+    .map((stop) => ({ stop, score: score(spoken, nameSounds(stop.name)) }))
     .filter((hit) => hit.score >= 0.4)
     .sort((a, b) => b.score - a.score)
     .map((hit) => hit.stop);

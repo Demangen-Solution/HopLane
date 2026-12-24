@@ -1,7 +1,7 @@
 # Where the Karachi route lists come from
 
 Collected 23 December 2026. The app holds only route codes, stop names and stop order. It holds no
-coordinates, timings, map lines or logos from these sources. The MIT licence of this repository covers the
+timings, map lines or logos from these sources. The MIT licence of this repository covers the
 code, not these lists.
 
 | Lists | Routes | Source | Standing |
@@ -16,6 +16,23 @@ contributors, © OpenStreetMap contributors).
 
 HopLane's owner chose on 24 December 2026 to show the unofficial routes, marked as unconfirmed. If a source
 objects, delete its rows from `src/routes/unofficial.ts`; nothing else depends on them.
+
+## Areas, places and stop positions
+
+`src/routes/places.ts` holds 1,111 areas, 1,939 places (mosques, grounds, parks, markets, hospitals, local bus
+stops and more) and positions for 385 of the 831 listed stops. It is built from the
+[Overture Maps](https://docs.overturemaps.org/attribution/) release 2026-12-16.0 by
+`scripts/data/fetch-overture.py` and `scripts/data/build-places.py`:
+
+- areas, grounds, parks, stations and local bus stops: © OpenStreetMap contributors, ODbL 1.0. As a database made
+  from theirs, `places.ts` is offered under the ODbL too.
+- mosques, churches, markets and other businesses: Overture Maps Foundation with Meta, Microsoft and others,
+  CDLA Permissive 2.0 and similar open licences.
+
+Positions are where the map puts a name, so "nearest stop" is approximate and in a straight line. A stop whose
+neighbours on the bus routes aren't near its map position gets no position. Not every mosque or ground is on
+the map. HopLane's owner named two local stops no list has, Saeed Manzil and Dil Pasand on M.A. Jinnah Road; the
+import script puts them between Mobile Market Saddar and Jama Cloth on the 13 routes that pass there.
 
 ## What the app does with them
 
