@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   AppState,
@@ -22,6 +22,7 @@ import {
   waitingActive,
 } from "../src/passenger/activeTrip";
 import * as api from "../src/passenger/api";
+import { createRefreshQueue } from "../src/passenger/refreshQueue";
 import PositionOverview from "../src/passenger/PositionOverview";
 import FamilySharePanel from "../src/family/FamilySharePanel";
 import { estimateBusEta, type EtaContext } from "../src/passenger/busEta";
@@ -124,7 +125,7 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const alive = useRef(false),
-    checking = useRef(false),
+    generation = useRef(0),
     mutation = useRef(false),
     latest = useRef<number>(0);
   const mounted = useRef(true);
@@ -155,12 +156,13 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
     return () => sub.remove();
   }, []);
   const active = focused && foreground;
-  const refresh = useCallback(async () => {
-    if (checking.current || !alive.current) return;
-    checking.current = true;
+  const refresh = useMemo(() => createRefreshQueue(async () => {
+    if (!alive.current) return;
+    const epoch = generation.current;
+    const valid = () => alive.current && generation.current === epoch;
     try {
       const c = await api.readTrip(owner, trip);
-      if (alive.current) {
+      if (valid()) {
         setContext(c);
         setConnection(true);
         const leg = c.legs.find((l) => l.id === c.current?.legId);
@@ -168,28 +170,30 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
           leg?.kind === "bus" && leg.status === "pending"
             ? await api.readBusEta(owner, trip, leg.id)
             : null;
-        if (alive.current) setEtaContext(eta);
+        if (valid()) setEtaContext(eta);
       }
     } catch {
-      if (alive.current) {
+      if (valid()) {
         setConnection(false);
         setEtaContext(null);
         setNotice(
           "Live update unavailable. Last known information only; retry when connected.",
         );
       }
-    } finally {
-      checking.current = false;
     }
-  }, [owner, trip]);
+  }), [owner, trip]);
   useEffect(() => {
+    generation.current += 1;
     alive.current = active;
     if (!active) return;
-    void refresh();
+    // A pre-blur context must not re-enable actions until a fresh read returns.
+    setConnection(false);
+    void refresh(true);
     const poll = setInterval(() => void refresh(), 8000),
       clock = setInterval(() => setNow(Date.now()), 1000);
     return () => {
       alive.current = false;
+      generation.current += 1;
       clearInterval(poll);
       clearInterval(clock);
     };
@@ -202,20 +206,20 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
     latest.current = 0;
   }, [current?.legId]);
   const asyncAction = useCallback(
-    async (fn: () => Promise<void>, success: string) => {
+    async (fn: () => Promise<void | string>, success: string) => {
       if (!alive.current || mutation.current) return;
       mutation.current = true;
       setBusy(true);
       try {
-        await fn();
+        const result = await fn();
         if (alive.current) {
-          setNotice(success);
-          await refresh();
+          setNotice(result ?? success);
+          await refresh(true);
         }
       } catch (e) {
         if (alive.current) {
           setNotice(e instanceof Error ? e.message : "Request not confirmed.");
-          await refresh();
+          await refresh(true);
         }
       } finally {
         mutation.current = false;
@@ -277,13 +281,12 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
     latest.current = fix.observedAt;
     void asyncAction(async () => {
       const r = await api.confirmArrival(current.legId, fix);
-      if (r.leg_complete && mounted.current)
-        setNotice(
-          r.trip_complete
-            ? "Journey completed by server."
-            : "Leg complete; next step ready.",
-        );
-    }, "Checking arrival with the server…");
+      if (r.leg_complete)
+        return r.trip_complete
+          ? "Journey completed by server."
+          : "Leg complete; next step ready.";
+      return "Arrival awaiting another accurate GPS sample.";
+    }, "Arrival checked.");
   }, [connected, context, fix, current, now, busy, asyncAction]);
   useEffect(() => {
     if (context && context.status !== "active") {
