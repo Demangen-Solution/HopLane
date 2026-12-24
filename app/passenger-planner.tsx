@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import VoiceDestination from "../src/components/VoiceDestination";
 import TravelQuestionAudio from "../src/components/TravelQuestionAudio";
-import { Pressable, View } from "react-native";
+import {
+  Pressable,
+  View,
+} from "react-native";
 import { Text, TextInput } from "../src/ui/text";
 import Page from "../src/ui/Page";
 import { ui } from "../src/ui/styles";

@@ -1,6 +1,5 @@
 import React,{useEffect,useState} from "react";
-import { Pressable, View, StyleSheet } from "react-native";
-import { Text } from "../ui/text";
+import {Pressable,Text,View,StyleSheet} from "react-native";
 import * as Speech from "expo-speech";
 export default function TravelQuestionAudio({stage}:{stage:"destination"|"preferences"}){
  const [notice,setNotice]=useState("");
