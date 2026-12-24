@@ -3,10 +3,16 @@ import { parseContext, validId, freshFix, type Fix } from "./activeTrip";
 import { parseEtaContext } from "./busEta";
 async function rpc(name: string, args: Record<string, unknown>) {
   if (!supabase) throw Error("Live service unavailable.");
-  const { data, error } = await supabase.rpc(name, args);
-  if (error)
-    throw Error("Server could not confirm this request. Refresh and retry.");
-  return data;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const { data, error } = await supabase.rpc(name, args).abortSignal(controller.signal);
+    if (error || controller.signal.aborted)
+      throw Error("Server could not confirm this request. Refresh and retry.");
+    return data;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 export async function readTrip(owner: string, trip: string) {
   if (!validId(owner) || !validId(trip)) throw Error("Invalid trip.");
