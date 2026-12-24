@@ -1,10 +1,20 @@
-name: Manual Android debug APK
+name: Manual Android standalone test APK
 on:
   workflow_dispatch:
+    inputs:
+      dev_backend:
+        description: "Use configured public development Supabase variables"
+        type: boolean
+        default: false
+permissions:
+  contents: read
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ inputs.dev_backend && vars.HOPLANE_DEV_SUPABASE_URL || '' }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ inputs.dev_backend && vars.HOPLANE_DEV_SUPABASE_PUBLISHABLE_KEY || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,17 +25,37 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Validate public development configuration
+        if: inputs.dev_backend
+        run: |
+          node -e 'const env=process.env; if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(env.EXPO_PUBLIC_SUPABASE_URL || "") || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(env.EXPO_PUBLIC_SUPABASE_ANON_KEY || "")) throw Error("Configure the development URL and publishable key in repository variables. Never supply a secret key.");'
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
       - run: npx expo prebuild --platform android --no-install
         env:
           CI: '1'
-      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Build bundled release-like APK with Expo test signing
+        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
         working-directory: android
+      - name: Verify embedded JS bundle and APK signature
+        run: |
+          python - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import Path
+          p = Path("android/app/build/outputs/apk/release/app-release.apk")
+          with ZipFile(p) as apk:
+              assert apk.testzip() is None, "Corrupt APK"
+              bundle = apk.getinfo("assets/index.android.bundle")
+              assert bundle.file_size > 0, "Missing embedded JS bundle"
+          print("APK bytes:", p.stat().st_size, "Bundle bytes:", bundle.file_size)
+          PY
+          signer="$(find "${ANDROID_HOME:?Android SDK missing}/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          test -x "$signer"
+          "$signer" verify android/app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: hoplane-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: hoplane-standalone-test-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7
