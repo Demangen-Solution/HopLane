@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import { usePathname } from "expo-router";
 import { offerAndroidApp } from "./installState";
@@ -13,6 +13,7 @@ export default function InstallBanner() {
   const path = usePathname();
   const [dismissedAt, setDismissedAt] = useState(readDismissed);
   const [started, setStarted] = useState(false);
+  const [ready, setReady] = useState(false);
   const offer = offerAndroidApp({
     userAgent: navigator.userAgent,
     installed: window.matchMedia("(display-mode: standalone)").matches,
@@ -20,7 +21,15 @@ export default function InstallBanner() {
     now: Date.now(),
   });
   // Someone opening a private family link came to check on a trip, not to install.
-  if (!offer || path === "/family") return null;
+  const wanted = offer && path !== "/family";
+  // The file is added to the site by hand, so never offer one that isn't there.
+  useEffect(() => {
+    if (!wanted) return;
+    fetch(APK, { method: "HEAD" })
+      .then((res) => setReady(res.ok && !res.headers.get("content-type")?.includes("html")))
+      .catch(() => {});
+  }, [wanted]);
+  if (!wanted || !ready) return null;
   const close = () => {
     const now = Date.now();
     try { localStorage.setItem(KEY, String(now)); } catch {}
