@@ -5,6 +5,7 @@ import type { Shift } from "./position";
 import type { Upcoming } from "./upcoming";
 export type StartTracking = {
   vehicleId: string;
+  ownerId: string;
   auth: TrackingAuth;
   consent: boolean;
 };
@@ -13,7 +14,7 @@ export async function startDriverTracking(
 ): Promise<Shift> {
   throw new Error("Background bus tracking requires the installed native app.");
 }
-export async function updateTrackingAuth(_auth: TrackingAuth): Promise<void> {}
+export async function updateTrackingAuth(_auth: TrackingAuth, _ownerId: string): Promise<void> {}
 export async function stopDriverTracking(): Promise<void> {}
 export async function setParkedStop(_stopId: string | null): Promise<void> {
   throw new Error("Native tracking is unavailable on web.");
