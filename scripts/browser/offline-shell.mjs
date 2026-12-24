@@ -49,8 +49,16 @@ try {
   assert.equal(await page.evaluate(() => fetch('/api/private').then(()=>false,()=>true)), true);
   assert.equal(await page.evaluate(async () => !!(await caches.match('/api/private'))), false);
   assert.equal(apiHits, 1);
+  // A previously primed app can reopen any public SPA shell, not merely Home.
+  // The verified screens still fail closed without a live service.
+  await page.goto('http://127.0.0.1:8789/shared-transport');
+  await page.getByRole('heading', {name:'Shared transport'}).waitFor();
+  await page.goto('http://127.0.0.1:8789/passenger-planner');
+  await page.getByText('Service is not configured. Real trip creation is disabled.').waitFor();
+  await page.goto('http://127.0.0.1:8789/active-trip?tripId=00000000-0000-0000-0000-000000000001');
+  await page.getByText(/Live service not configured/).waitFor();
   assert.deepEqual(errors, []);
-  console.log('PASS first online load, installed worker, real offline reload, route planner usable, API uncached and unavailable offline, no page errors');
+  console.log('PASS first online load, installed worker, real offline reload, route planner usable, all three additional public shell entries, API uncached and unavailable offline, no page errors');
 } finally {
   await browser.close(); server.close();
 }

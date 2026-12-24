@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { generateOfflineShell } from '../scripts/prepare-offline-shell.mjs';
 
 test('only public exported shell files are included, deterministic versions change with app content', async () => {
@@ -30,4 +31,20 @@ test('only public exported shell files are included, deterministic versions chan
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('every app page is an allowlisted offline shell entry, not API paths', async () => {
+  const template = await readFile(new URL('../scripts/offline-worker.template.js', import.meta.url), 'utf8');
+  const ctx = vm.createContext({
+    self: { addEventListener() {} },
+    __SHELL_VERSION__: 'synthetic-test',
+    __SHELL_ASSETS__: [],
+  });
+  vm.runInContext(template, ctx);
+  const shellRoutes = Array.from(vm.runInContext('Array.from(ROUTES)', ctx));
+  const pageRoutes = (await readdir(new URL('../app/', import.meta.url)))
+    .filter(name => name.endsWith('.tsx') && !name.startsWith('_'))
+    .map(name => name === 'index.tsx' ? '/' : '/' + name.slice(0, -4));
+  assert.deepEqual(shellRoutes.filter(route => route !== '/index.html').sort(), pageRoutes.sort());
+  assert(!shellRoutes.includes('/api'));
 });
