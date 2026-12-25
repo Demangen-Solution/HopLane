@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { groupStops, groupTitle, groupTrips, otherBuses } from "../src/routes/groupTrips.ts";
+import { exampleTrips } from "../src/routes/exampleTrips.ts";
 import { karachiRoutes } from "../src/routes/karachi.ts";
 import { planTrips } from "../src/routes/planTrips.ts";
 
@@ -25,4 +26,9 @@ test("a card only ever offers combinations the planner found", () => {
       for (const t of g.trips) assert.deepEqual(t.fare, g.best.fare);
     }
   }
+});
+test("every example trip has results, also with buses only", () => {
+  assert.equal(exampleTrips.length, 3);
+  for (const { from, to } of exampleTrips)
+    for (const chingchi of [true, false]) assert(planTrips(karachiRoutes, from, to, { chingchi }).length > 0, `${from} to ${to}`);
 });

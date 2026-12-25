@@ -10,6 +10,7 @@ import { fareText, planTrips } from "../src/routes/planTrips";
 import type { BusTrip, Order } from "../src/routes/planTrips";
 import { groupStops, groupTitle, groupTrips, otherBuses } from "../src/routes/groupTrips";
 import type { TripGroup } from "../src/routes/groupTrips";
+import { exampleTrips } from "../src/routes/exampleTrips";
 import StopField from "../src/routes/StopField";
 import { beginTrip } from "../src/routes/tripStore";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -123,6 +124,19 @@ export default function Home() {
       <View style={wide ? s.columns : s.stack}>
         <View style={[s.stack, wide && s.column]}>
           <View style={ui.panel}>
+            <Text style={s.fieldLabel}>Try an example trip</Text>
+            <View style={s.examples}>
+              {exampleTrips.map((t) => (
+                <Pressable
+                  key={`${t.from} ${t.to}`}
+                  accessibilityRole="button"
+                  onPress={() => edit(() => { setFromText(t.from); setFrom(t.from); setToText(t.to); setDestination(t.to); })}
+                  style={s.example}
+                >
+                  <Text style={s.exampleText}>{t.from} to {t.to}</Text>
+                </Pressable>
+              ))}
+            </View>
             <Text style={ui.title}>From</Text>
             <StopField
               label="From stop"
@@ -329,6 +343,9 @@ const s = StyleSheet.create({
   stack: { gap: 16 },
   grow: { gap: 4 },
   fieldLabel: { fontSize: 14, lineHeight: 20, fontWeight: "700" },
+  examples: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  example: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderWidth: 1.5, borderColor: color.green, borderRadius: 10, backgroundColor: color.greenTint },
+  exampleText: { fontSize: 15, fontWeight: "700", color: color.green },
   segments: { flexDirection: "row", borderWidth: 1.5, borderColor: color.green, borderRadius: 10, overflow: "hidden" },
   segment: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", padding: 6 },
   segmentOn: { backgroundColor: color.green },

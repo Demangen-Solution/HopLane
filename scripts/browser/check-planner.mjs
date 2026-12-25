@@ -62,6 +62,27 @@ async function run(width) {
   await pick("Destination", "tower", "Tower");
   await see("Choose two different stops.");
   assert.equal(await button("Start journey").count(), 0);
+  // Enter takes a clear match; an unclear one stays with the rider.
+  await field("From stop").fill("lee");
+  await field("From stop").press("Enter");
+  assert.equal(await field("From stop").inputValue(), "Lee Market");
+  await field("From stop").fill("north");
+  await field("From stop").press("Enter");
+  await see("Pick a stop from the list");
+  await field("From stop").fill("lyari");
+  await field("From stop").press("Enter");
+  await see("Now choose a stop in Lyari");
+  const examples = [["Lee Market to Saddar", "51 / 51-A / 55, then Mashriq"], ["Tower to Bahria Town", "R4, then EV4"], ["North Karachi to Tower", "R4"]];
+  for (const [trip, bus] of examples) {
+    await button(trip).click();
+    await button(new RegExp(`^${bus}`), false).first().waitFor();
+    // The results title ends up near the top; on a wide screen it is already there.
+    await page.waitForFunction((t) => [...document.querySelectorAll("*")].some((e) => {
+      const { top, height } = e.getBoundingClientRect();
+      return e.childElementCount === 0 && e.textContent === t && height > 0 && top >= 0 && top < 200 && !e.closest("[role=button]");
+    }), trip);
+  }
+  await pick("From stop", "tower", "Tower");
   // Urdu words, as the microphone would deliver them.
   await pick("Destination", "مجھے نارتھ کراچی جانا ہے", "North Karachi");
   await button(/^R4/, false).first().waitFor();
