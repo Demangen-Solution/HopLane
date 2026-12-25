@@ -8,6 +8,8 @@ import { color } from "../src/ui/theme";
 import { karachiRoutes, officialRoutes, unofficialRoutes } from "../src/routes/karachi";
 import { fareText, planTrips } from "../src/routes/planTrips";
 import type { BusTrip, Order } from "../src/routes/planTrips";
+import { groupStops, groupTitle, groupTrips, otherBuses } from "../src/routes/groupTrips";
+import type { TripGroup } from "../src/routes/groupTrips";
 import StopField from "../src/routes/StopField";
 import { beginTrip } from "../src/routes/tripStore";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -16,7 +18,9 @@ import TravelQuestionAudio from "../src/components/TravelQuestionAudio";
 import { useAuth } from "../src/auth/AuthProvider";
 const orders: [Order, string][] = [["balanced", "Fewest changes"], ["fastest", "Fewest stops"], ["cheapest", "Lowest fare"]];
 const changes = (trip: BusTrip) =>
-  trip.rides.length === 1 ? "No change" : trip.rides.length === 2 ? "1 change" : `${trip.rides.length - 1} changes`;
+  trip.rides.length === 1
+    ? "No change"
+    : `${trip.rides.length === 2 ? "1 change" : `${trip.rides.length - 1} changes`} at ${trip.rides.slice(1).map((r) => r.from).join(" and ")}`;
 const busIcon = require("../assets/brand/tab-bus.png");
 export default function Home() {
   const router = useRouter();
@@ -30,12 +34,12 @@ export default function Home() {
   const [budget, setBudget] = useState("");
   const [order, setOrder] = useState<Order>("balanced");
   const [chingchi, setChingchi] = useState(true);
-  const [plan, setPlan] = useState<BusTrip | null>(null);
+  const [plan, setPlan] = useState<TripGroup | null>(null);
   const money = budget.trim() === "" ? Infinity : Number(budget);
   const valid = !Number.isNaN(money) && money >= 0;
   const ready = !!from && !!destination && from !== destination && valid;
   const choices = useMemo(
-    () => (ready ? planTrips(karachiRoutes, from, destination, { budget: money, order, chingchi }) : []),
+    () => (ready ? groupTrips(planTrips(karachiRoutes, from, destination, { budget: money, order, chingchi, limit: 60 })).slice(0, 5) : []),
     [ready, from, destination, money, order, chingchi],
   );
   const edit = (f: () => void) => {
@@ -211,23 +215,23 @@ export default function Home() {
                     : "No listed route joins these stops within two changes. Try a bigger stop nearby."}
                 </Text>
               ) : (
-                choices.map((p) => (
+                choices.map((g) => { const p = g.best; return (
                   <Pressable
                     key={p.rides.map((r) => r.id).join()}
                     accessibilityRole="button"
-                    aria-selected={plan === p}
-                    onPress={() => setPlan(p)}
-                    style={[s.option, plan === p && ui.chosen]}
+                    aria-selected={plan === g}
+                    onPress={() => setPlan(g)}
+                    style={[s.option, plan === g && ui.chosen]}
                   >
-                    <Text style={ui.figure}>{p.rides.map((r) => r.code).join(", then ")}</Text>
+                    <Text style={ui.figure}>{groupTitle(g)}</Text>
                     <Text style={ui.title}>{fareText(p.fare)}</Text>
                     <Text style={ui.note}>
-                      {changes(p)}, {p.stopCount} {p.stopCount === 1 ? "stop" : "stops"}
+                      {changes(p)}, {groupStops(g)}
                       {p.rides.some((r) => r.mode === "chingchi") ? ", includes chingchi" : ""}
                     </Text>
                     {p.rides.some((r) => !r.official) && <Text style={s.unconfirmed}>Unconfirmed route</Text>}
                   </Pressable>
-                ))
+                ); })
               )}
               <Text style={ui.note}>
                 Fares are reported ranges that depend on distance. Operators don't publish bus
@@ -239,11 +243,11 @@ export default function Home() {
             <View style={ui.panel}>
               <Text style={ui.title}>Your journey</Text>
               <View>
-                {plan.rides.map((r, i) => (
+                {plan.best.rides.map((r, i) => (
                   <View key={r.id} style={s.leg}>
                     <View style={s.rail}>
                       <View style={s.dot} />
-                      {i < plan.rides.length - 1 && <View style={s.line} />}
+                      {i < plan.best.rides.length - 1 && <View style={s.line} />}
                     </View>
                     <View style={s.legText}>
                       <Text style={ui.title}>{r.code}, {r.kind.toLowerCase()} towards {r.towards}</Text>
@@ -255,6 +259,11 @@ export default function Home() {
                           {[!r.official && "Unconfirmed route.", r.note].filter(Boolean).join(" ")}
                         </Text>
                       )}
+                      {otherBuses(plan, i).map((o) => (
+                        <Text key={o.code} style={ui.note}>
+                          Or take {o.code} towards {o.towards}.{o.note ? ` ${o.note}` : ""}
+                        </Text>
+                      ))}
                     </View>
                   </View>
                 ))}
@@ -262,7 +271,7 @@ export default function Home() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
-                  beginTrip(plan);
+                  beginTrip(plan.best);
                   router.push("/trip");
                 }}
                 style={ui.button}
