@@ -9,6 +9,8 @@ import { fareText } from "../src/routes/planTrips";
 import { board, cancel, getOff } from "../src/routes/trip";
 import { setTrip, useTrip } from "../src/routes/tripStore";
 import Points from "../src/rewards/Points";
+import ShareTrip from "../src/family/ShareTrip";
+import { stopListedShare } from "../src/family/api";
 export default function TripScreen() {
   const trip = useTrip();
   if (!trip)
@@ -101,7 +103,17 @@ export default function TripScreen() {
         ))}
       </View>
       {trip.status === "active" && (
-        <Pressable accessibilityRole="button" onPress={() => setTrip(cancel(trip))} style={[ui.button, ui.secondary]}>
+        <ShareTrip key={trip.pointsId} tripId={trip.pointsId} done={steps.filter((step) => step.done).length} total={steps.length} />
+      )}
+      {trip.status === "active" && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            // If this can't reach the server, the link still ends at its own expiry.
+            if (trip.pointsId) void stopListedShare(trip.pointsId, new AbortController().signal).catch(() => {});
+            setTrip(cancel(trip));
+          }}
+          style={[ui.button, ui.secondary]}>
           <Text style={ui.secondaryText}>Cancel journey</Text>
         </Pressable>
       )}

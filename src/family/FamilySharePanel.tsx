@@ -178,10 +178,7 @@ export default function FamilySharePanel({
       {(["progress", "location"] as const).map((v) => (
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{
-            selected: mode === v,
-            disabled: busy || !eligible,
-          }}
+          aria-selected={mode === v}
           key={v}
           disabled={busy || !eligible}
           onPress={() => {

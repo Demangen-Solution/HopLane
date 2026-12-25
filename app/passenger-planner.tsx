@@ -94,7 +94,7 @@ function StopPicker({
       {hits.slice(0, 15).map((st) => (
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ selected: selected === st.id, disabled }}
+          aria-selected={selected === st.id}
           disabled={disabled}
           key={st.id}
           onPress={() => onSelect(st)}
@@ -327,10 +327,7 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                   {(["cheapest", "fastest", "balanced"] as const).map((p) => (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityState={{
-                        selected: preference === p,
-                        disabled: busy,
-                      }}
+                      aria-selected={preference === p}
                       disabled={busy}
                       key={p}
                       style={[ui.choice, preference === p && ui.chosen]}
@@ -388,10 +385,7 @@ function Planner({ accountId, offlineOnly=false }: { accountId: string; offlineO
                 {plans.map((p, i) => (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityState={{
-                      selected: selected === i,
-                      disabled: busy,
-                    }}
+                    aria-selected={selected === i}
                     disabled={busy}
                     key={i}
                     style={[ui.panel, selected === i && ui.chosen]}

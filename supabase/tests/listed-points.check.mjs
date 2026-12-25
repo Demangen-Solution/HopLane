@@ -1,4 +1,4 @@
-// Migration 022: points for reported trips follow the server's clock and daily limit.
+// Migrations 022 and 023: points and family links for trips the rider reports.
 import { PGlite } from "@electric-sql/pglite";
 import { postgis } from "@electric-sql/pglite-postgis";
 import { readFile, readdir } from "node:fs/promises";
@@ -43,6 +43,32 @@ try {
   for (let i = 0; i < 5; i++) { trip = await start(); await ago(trip, "20 minutes"); await finish(trip); }
   assert.equal(await total(), 40, "four trips a day");
   await assert.rejects(start("A", "A"), /two different stops/);
+  // Family link: steps only, for whoever holds it, until it ends.
+  const share = (t, done = 0, steps = 4, minutes = 30) => one("select public.share_listed_trip($1,$2,$3,$4)", [t, done, steps, minutes]);
+  const move = (t, done) => db.query("select public.move_listed_trip($1,$2)", [t, done]);
+  const seen = async (token) => { await root(); await db.exec("set role anon"); const v = await one("select public.family_share_snapshot($1)", [token]); await as(rider); return v; };
+  trip = await start();
+  let link = await share(trip, 1);
+  assert.match(link, /^[0-9a-f]{64}$/);
+  assert.deepEqual(await seen(link), { status: "active", completed_legs: 1, total_legs: 4, location: null });
+  await move(trip, 3); await move(trip, 2);
+  assert.equal((await seen(link)).completed_legs, 3, "a late update never goes back");
+  const newer = await share(trip, 3);
+  assert.equal(await seen(link), null, "a new link replaces the last");
+  await as(other);
+  await assert.rejects(share(trip), /active owned trip required/);
+  await move(trip, 4); await db.query("select public.stop_listed_share($1)", [trip]);
+  assert.equal((await seen(newer)).completed_legs, 3, "nobody else can move or stop it");
+  for (const bad of [[trip, 0, 4, 4], [trip, 0, 4, 121], [trip, 5, 4, 30], [trip, 0, 10, 30]]) await assert.rejects(share(...bad), /invalid share/);
+  await root(); await db.query("update public.listed_trips set share_expires_at=now() where id=$1", [trip]); await as(rider);
+  assert.equal(await seen(newer), null, "expired");
+  link = await share(trip); await db.query("select public.stop_listed_share($1)", [trip]);
+  assert.equal(await seen(link), null, "stopped");
+  link = await share(trip); await finish(trip);
+  assert.equal(await seen(link), null, "ends with the trip");
+  await assert.rejects(share(trip), /active owned trip required/);
+  await root(); await db.exec("set role anon");
+  await assert.rejects(share(trip), /permission denied/); await as(rider);
   await assert.rejects(db.query("select * from public.listed_trips"), /permission denied/);
   await assert.rejects(db.query("update public.listed_trips set points=1000"), /permission denied/);
   await as("");
@@ -53,7 +79,7 @@ try {
   await db.query("select public.delete_my_account()");
   await root();
   assert.equal(Number(await one("select count(*) from public.listed_trips")), 0, "deleting the account removes its trips");
-  console.log("PASS listed trip points");
+  console.log("PASS listed trip points and family links");
 } finally {
   await db.close();
 }
