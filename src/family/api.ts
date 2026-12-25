@@ -78,6 +78,18 @@ export async function publishPosition(
     owner,
   );
 }
+/** Links for trips on the listed routes: steps only, never a place. */
+export async function shareListedTrip(id: string, done: number, total: number, minutes: number, signal: AbortSignal) {
+  const token = await rpc("share_listed_trip", { p_id: id, p_done: done, p_total: total, p_minutes: minutes }, signal);
+  if (!validToken(token)) throw new Error("Share creation not confirmed.");
+  return token;
+}
+export async function moveListedTrip(id: string, done: number, signal: AbortSignal) {
+  await rpc("move_listed_trip", { p_id: id, p_done: done }, signal);
+}
+export async function stopListedShare(id: string, signal: AbortSignal) {
+  await rpc("stop_listed_share", { p_id: id }, signal);
+}
 export async function readFamily(token: string, signal: AbortSignal) {
   if (!validToken(token)) throw new Error("Invalid private link.");
   return parseSnapshot(
