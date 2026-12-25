@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { areaGuide, findPlaces, nearStops } from "../src/routes/findPlaces.ts";
+import { areaGuide, findPlaces, nearStops, sureMatch } from "../src/routes/findPlaces.ts";
 import { karachiRoutes, karachiStops } from "../src/routes/karachi.ts";
 import { planTrips } from "../src/routes/planTrips.ts";
 import { areaRows, placeRows, stopRows } from "../src/routes/places.ts";
@@ -33,4 +33,14 @@ test("Saeed Manzil and Dil Pasand lie between Mobile Market Saddar and Jama Clot
   assert(s.indexOf("Saeed Manzil") > 0 && s.indexOf("Dil Pasand") === s.indexOf("Saeed Manzil") + 1);
   const [back] = planTrips(karachiRoutes, "Dil Pasand", "Saeed Manzil");
   assert.equal(back.rides[0].stops.length, 2);
+});
+test("Enter chooses only a name that is clearly meant", () => {
+  const enter = (q: string) => sureMatch(findPlaces(q), q);
+  for (const [typed, name] of [["tower", "Tower"], [" Saddar ", "Saddar"], ["lee", "Lee Market"], ["bahria town", "Bahria Town"]]) {
+    const match = enter(typed);
+    assert(match && "stop" in match && match.stop.name === name, typed);
+  }
+  const area = enter("lyari");
+  assert(area && "area" in area && area.area.name === "Lyari", "an area opens instead of choosing a stop");
+  for (const unsure of ["north", "s", "", "qwxz", "sadr"]) assert.equal(enter(unsure), null, unsure);
 });

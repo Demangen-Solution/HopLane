@@ -33,6 +33,22 @@ export function areaGuide(area: Area): AreaGuide {
 // Places people name when they give directions come first.
 const kinds = ["Masjid", "Ground", "Market", "Hospital", "Park", "Imambargah", "Mazar", "Bus stop", "University or college", "Railway station", "Beach", "Museum", "Church", "Mandir", "Graveyard"];
 export type PlaceHits = { stops: RouteStop[]; areas: Area[]; places: Place[] };
+export type Match = { stop: RouteStop } | { area: Area } | { place: Place };
+/** What the Enter key may choose: the exact name, or the only name that starts with the
+ * typed text. Anything less certain stays with the person, so no wrong stop slips in. */
+export function sureMatch({ stops, areas, places }: PlaceHits, query: string): Match | null {
+  const typed = query.trim().toLowerCase();
+  if (typed.length < 2) return null;
+  const all: { name: string; match: Match }[] = [
+    ...stops.map((stop) => ({ name: stop.name, match: { stop } })),
+    ...areas.map((area) => ({ name: area.name, match: { area } })),
+    ...places.map((place) => ({ name: place.name, match: { place } })),
+  ];
+  const exact = all.find((x) => x.name.toLowerCase() === typed);
+  if (exact) return exact.match;
+  const starts = all.filter((x) => x.name.toLowerCase().startsWith(typed));
+  return starts.length === 1 || ("stop" in (starts[0]?.match ?? {}) && !("stop" in starts[1].match)) ? starts[0].match : null;
+}
 export function findPlaces(query: string): PlaceHits {
   return { stops: findStops(karachiStops, query), areas: findStops(areas, query), places: findStops(places, query) };
 }
