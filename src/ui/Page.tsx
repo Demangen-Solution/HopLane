@@ -8,15 +8,18 @@ export default function Page({
   header,
   children,
   wide = false,
+  scrollRef,
 }: {
   header: React.ReactNode;
   children: React.ReactNode;
   wide?: boolean;
+  scrollRef?: React.Ref<React.ComponentRef<typeof ScrollView>>;
 }) {
   const insets = useSafeAreaInsets();
   const width = { maxWidth: wide ? 1080 : 720 };
   return (
     <ScrollView
+      ref={scrollRef}
       style={s.screen}
       contentContainerStyle={s.content}
       keyboardShouldPersistTaps="handled"

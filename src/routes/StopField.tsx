@@ -2,11 +2,12 @@ import React, { useDeferredValue, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../ui/text";
 import { ui } from "../ui/styles";
-import { areaGuide, findPlaces, nearStops } from "./findPlaces";
+import { color } from "../ui/theme";
+import { areaGuide, findPlaces, nearStops, sureMatch } from "./findPlaces";
 import type { Area, Place } from "./findPlaces";
 const shown = 6, perKind = 4;
 const distance = (metres: number) => (metres < 1000 ? `${metres} m` : `${(metres / 1000).toFixed(1)} km`);
-/** Typing or speaking only suggests; the stop counts once the person taps it. */
+/** Typing or speaking only suggests; the stop counts once the person taps it, or presses Enter on a clear match. */
 export default function StopField({ label, query, selected, onQuery, onSelect }: {
   label: string;
   query: string;
@@ -17,6 +18,7 @@ export default function StopField({ label, query, selected, onQuery, onSelect }:
   const [area, setArea] = useState<Area | null>(null);
   const [openKind, setOpenKind] = useState<string | null>(null);
   const [near, setNear] = useState<{ place: string; stop: string; metres: number } | null>(null);
+  const [hintFor, setHintFor] = useState<string | null>(null);
   const typed = useDeferredValue(query.trim());
   const hits = useMemo(() => (typed && !selected ? findPlaces(typed) : null), [typed, selected]);
   const inArea = area?.name === query && !selected ? area : null;
@@ -26,6 +28,19 @@ export default function StopField({ label, query, selected, onQuery, onSelect }:
     if (!closest) return;
     setNear({ place: place.name, ...closest });
     onSelect(closest.stop);
+  };
+  const openArea = (a: Area) => {
+    onQuery(a.name);
+    setArea(a);
+    setOpenKind(null);
+  };
+  const enter = () => {
+    if (selected || inArea || !query.trim()) return;
+    const match = sureMatch(findPlaces(query), query);
+    if (match && "stop" in match) onSelect(match.stop.name);
+    else if (match && "area" in match) openArea(match.area);
+    else if (match && nearStops(match.place).length) pickPlace(match.place);
+    else setHintFor(query);
   };
   const placeButton = (place: Place) => {
     const [closest] = nearStops(place);
@@ -39,7 +54,7 @@ export default function StopField({ label, query, selected, onQuery, onSelect }:
     );
   };
   const areaButton = (a: Area) => (
-    <Pressable key={`${a.name} ${a.lat}`} accessibilityRole="button" onPress={() => { onQuery(a.name); setArea(a); setOpenKind(null); }} style={ui.choice}>
+    <Pressable key={`${a.name} ${a.lat}`} accessibilityRole="button" onPress={() => openArea(a)} style={ui.choice}>
       <Text style={ui.title}>{a.name}</Text>
       <Text style={ui.note}>Area. See its stops and well-known places</Text>
     </Pressable>
@@ -53,9 +68,15 @@ export default function StopField({ label, query, selected, onQuery, onSelect }:
         accessibilityLabel={label}
         value={query}
         onChangeText={onQuery}
+        onSubmitEditing={enter}
+        onKeyPress={(e) => { if (e.nativeEvent.key === "Tab") setHintFor(query); }}
+        returnKeyType="done"
         placeholder="Type a stop, area or place, like Lyari"
         style={[ui.input, !!selected && ui.chosen]}
       />
+      {hintFor === query && !selected && !inArea && !!hits && hits.stops.length + hits.areas.length + hits.places.length > 0 && (
+        <Text accessibilityLiveRegion="polite" style={s.hint}>Pick a stop from the list</Text>
+      )}
       {near && near.stop === selected && (
         <Text style={ui.note}>
           {near.stop} is the nearest listed stop to {near.place}, about {distance(near.metres)} in a straight line.
@@ -63,7 +84,11 @@ export default function StopField({ label, query, selected, onQuery, onSelect }:
       )}
       {inArea && guide && (
         <>
-          <Text style={ui.title}>Stops in {inArea.name}</Text>
+          {guide.stops.length + guide.groups.length > 0 && (
+            <Text accessibilityLiveRegion="polite" style={s.next}>
+              Now choose a {guide.stops.length ? "stop" : "place"} in {inArea.name}
+            </Text>
+          )}
           {guide.stops.length === 0 && <Text style={ui.note}>No listed stop here has a known map position.</Text>}
           {guide.stops.slice(0, openKind === "stops" ? 20 : perKind).map((n) => (
             <Pressable key={n.stop} accessibilityRole="button" onPress={() => onSelect(n.stop)} style={ui.choice}>
@@ -111,4 +136,8 @@ export default function StopField({ label, query, selected, onQuery, onSelect }:
     </View>
   );
 }
-const s = StyleSheet.create({ group: { gap: 8 } });
+const s = StyleSheet.create({
+  group: { gap: 8 },
+  next: { fontSize: 17, lineHeight: 24, fontWeight: "700", backgroundColor: color.yellowTint, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14 },
+  hint: { fontSize: 15, lineHeight: 22, color: "#5A3F00", fontWeight: "700" },
+});

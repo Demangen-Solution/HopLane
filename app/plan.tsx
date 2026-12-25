@@ -1,6 +1,6 @@
 import { StatusBar } from "expo-status-bar";
-import React, { useEffect, useMemo, useState } from "react";
-import { Image, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Text, TextInput } from "../src/ui/text";
 import Page from "../src/ui/Page";
 import { ui } from "../src/ui/styles";
@@ -8,6 +8,9 @@ import { color } from "../src/ui/theme";
 import { karachiRoutes, officialRoutes, unofficialRoutes } from "../src/routes/karachi";
 import { fareText, planTrips } from "../src/routes/planTrips";
 import type { BusTrip, Order } from "../src/routes/planTrips";
+import { groupStops, groupTitle, groupTrips, otherBuses } from "../src/routes/groupTrips";
+import type { TripGroup } from "../src/routes/groupTrips";
+import { exampleTrips } from "../src/routes/exampleTrips";
 import StopField from "../src/routes/StopField";
 import { beginTrip } from "../src/routes/tripStore";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -16,7 +19,9 @@ import TravelQuestionAudio from "../src/components/TravelQuestionAudio";
 import { useAuth } from "../src/auth/AuthProvider";
 const orders: [Order, string][] = [["balanced", "Fewest changes"], ["fastest", "Fewest stops"], ["cheapest", "Lowest fare"]];
 const changes = (trip: BusTrip) =>
-  trip.rides.length === 1 ? "No change" : trip.rides.length === 2 ? "1 change" : `${trip.rides.length - 1} changes`;
+  trip.rides.length === 1
+    ? "No change"
+    : `${trip.rides.length === 2 ? "1 change" : `${trip.rides.length - 1} changes`} at ${trip.rides.slice(1).map((r) => r.from).join(" and ")}`;
 const busIcon = require("../assets/brand/tab-bus.png");
 export default function Home() {
   const router = useRouter();
@@ -30,12 +35,12 @@ export default function Home() {
   const [budget, setBudget] = useState("");
   const [order, setOrder] = useState<Order>("balanced");
   const [chingchi, setChingchi] = useState(true);
-  const [plan, setPlan] = useState<BusTrip | null>(null);
+  const [plan, setPlan] = useState<TripGroup | null>(null);
   const money = budget.trim() === "" ? Infinity : Number(budget);
   const valid = !Number.isNaN(money) && money >= 0;
   const ready = !!from && !!destination && from !== destination && valid;
   const choices = useMemo(
-    () => (ready ? planTrips(karachiRoutes, from, destination, { budget: money, order, chingchi }) : []),
+    () => (ready ? groupTrips(planTrips(karachiRoutes, from, destination, { budget: money, order, chingchi, limit: 60 })).slice(0, 5) : []),
     [ready, from, destination, money, order, chingchi],
   );
   const edit = (f: () => void) => {
@@ -47,6 +52,20 @@ export default function Home() {
       setToText(place);
       setDestination(null);
     });
+  const page = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const results = useRef<React.ComponentRef<typeof View>>(null);
+  // Once per pair of stops, so changing the budget doesn't move the page.
+  const pair = from && destination && from !== destination ? `${from}|${destination}` : null;
+  useEffect(() => {
+    if (!pair) return;
+    if (Platform.OS !== "web") Keyboard.dismiss();
+    // The suggestions above the results close first; measure after that.
+    const timer = setTimeout(() => {
+      const content = page.current?.getInnerViewRef() as unknown as React.ComponentRef<typeof View> | null;
+      if (content) results.current?.measureLayout(content, (_x, y) => page.current?.scrollTo({ y: Math.max(0, y - 12), animated: true }), () => {});
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [pair]);
   // The website's first screen hands over what the person typed there.
   useEffect(() => {
     if (typeof to === "string" && to.trim()) askFor(to.trim().slice(0, 120));
@@ -76,7 +95,7 @@ export default function Home() {
     </>
   );
   return (
-    <Page header={header} wide>
+    <Page header={header} wide scrollRef={page}>
       <View style={s.sample}>
         <Text style={s.sampleText}>
           {officialRoutes.length} operator-listed routes and {unofficialRoutes.length} local bus and
@@ -105,6 +124,19 @@ export default function Home() {
       <View style={wide ? s.columns : s.stack}>
         <View style={[s.stack, wide && s.column]}>
           <View style={ui.panel}>
+            <Text style={s.fieldLabel}>Try an example trip</Text>
+            <View style={s.examples}>
+              {exampleTrips.map((t) => (
+                <Pressable
+                  key={`${t.from} ${t.to}`}
+                  accessibilityRole="button"
+                  onPress={() => edit(() => { setFromText(t.from); setFrom(t.from); setToText(t.to); setDestination(t.to); })}
+                  style={s.example}
+                >
+                  <Text style={s.exampleText}>{t.from} to {t.to}</Text>
+                </Pressable>
+              ))}
+            </View>
             <Text style={ui.title}>From</Text>
             <StopField
               label="From stop"
@@ -179,7 +211,7 @@ export default function Home() {
             {!valid && <Text style={ui.error}>Enter the budget as a number, or leave it empty.</Text>}
           </View>
         </View>
-        <View style={[s.stack, wide && s.column]}>
+        <View ref={results} style={[s.stack, wide && s.column]}>
           {wide && !ready && (
             <View style={s.empty}>
               <Image source={busIcon} style={s.emptyIcon} tintColor={color.green} />
@@ -197,23 +229,23 @@ export default function Home() {
                     : "No listed route joins these stops within two changes. Try a bigger stop nearby."}
                 </Text>
               ) : (
-                choices.map((p) => (
+                choices.map((g) => { const p = g.best; return (
                   <Pressable
                     key={p.rides.map((r) => r.id).join()}
                     accessibilityRole="button"
-                    aria-selected={plan === p}
-                    onPress={() => setPlan(p)}
-                    style={[s.option, plan === p && ui.chosen]}
+                    aria-selected={plan === g}
+                    onPress={() => setPlan(g)}
+                    style={[s.option, plan === g && ui.chosen]}
                   >
-                    <Text style={ui.figure}>{p.rides.map((r) => r.code).join(", then ")}</Text>
+                    <Text style={ui.figure}>{groupTitle(g)}</Text>
                     <Text style={ui.title}>{fareText(p.fare)}</Text>
                     <Text style={ui.note}>
-                      {changes(p)}, {p.stopCount} {p.stopCount === 1 ? "stop" : "stops"}
+                      {changes(p)}, {groupStops(g)}
                       {p.rides.some((r) => r.mode === "chingchi") ? ", includes chingchi" : ""}
                     </Text>
                     {p.rides.some((r) => !r.official) && <Text style={s.unconfirmed}>Unconfirmed route</Text>}
                   </Pressable>
-                ))
+                ); })
               )}
               <Text style={ui.note}>
                 Fares are reported ranges that depend on distance. Operators don't publish bus
@@ -225,11 +257,11 @@ export default function Home() {
             <View style={ui.panel}>
               <Text style={ui.title}>Your journey</Text>
               <View>
-                {plan.rides.map((r, i) => (
+                {plan.best.rides.map((r, i) => (
                   <View key={r.id} style={s.leg}>
                     <View style={s.rail}>
                       <View style={s.dot} />
-                      {i < plan.rides.length - 1 && <View style={s.line} />}
+                      {i < plan.best.rides.length - 1 && <View style={s.line} />}
                     </View>
                     <View style={s.legText}>
                       <Text style={ui.title}>{r.code}, {r.kind.toLowerCase()} towards {r.towards}</Text>
@@ -241,6 +273,11 @@ export default function Home() {
                           {[!r.official && "Unconfirmed route.", r.note].filter(Boolean).join(" ")}
                         </Text>
                       )}
+                      {otherBuses(plan, i).map((o) => (
+                        <Text key={o.code} style={ui.note}>
+                          Or take {o.code} towards {o.towards}.{o.note ? ` ${o.note}` : ""}
+                        </Text>
+                      ))}
                     </View>
                   </View>
                 ))}
@@ -248,7 +285,7 @@ export default function Home() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
-                  beginTrip(plan);
+                  beginTrip(plan.best);
                   router.push("/trip");
                 }}
                 style={ui.button}
@@ -306,6 +343,9 @@ const s = StyleSheet.create({
   stack: { gap: 16 },
   grow: { gap: 4 },
   fieldLabel: { fontSize: 14, lineHeight: 20, fontWeight: "700" },
+  examples: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  example: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderWidth: 1.5, borderColor: color.green, borderRadius: 10, backgroundColor: color.greenTint },
+  exampleText: { fontSize: 15, fontWeight: "700", color: color.green },
   segments: { flexDirection: "row", borderWidth: 1.5, borderColor: color.green, borderRadius: 10, overflow: "hidden" },
   segment: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", padding: 6 },
   segmentOn: { backgroundColor: color.green },
