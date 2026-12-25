@@ -1,6 +1,6 @@
 import { StatusBar } from "expo-status-bar";
-import React, { useEffect, useMemo, useState } from "react";
-import { Image, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Text, TextInput } from "../src/ui/text";
 import Page from "../src/ui/Page";
 import { ui } from "../src/ui/styles";
@@ -47,6 +47,20 @@ export default function Home() {
       setToText(place);
       setDestination(null);
     });
+  const page = useRef<ScrollView>(null);
+  const results = useRef<View>(null);
+  // Once per pair of stops, so changing the budget doesn't move the page.
+  const pair = from && destination && from !== destination ? `${from}|${destination}` : null;
+  useEffect(() => {
+    if (!pair) return;
+    if (Platform.OS !== "web") Keyboard.dismiss();
+    // The suggestions above the results close first; measure after that.
+    const timer = setTimeout(() => {
+      const content = page.current?.getInnerViewRef() as unknown as View | null;
+      if (content) results.current?.measureLayout(content, (_x, y) => page.current?.scrollTo({ y: Math.max(0, y - 12), animated: true }), () => {});
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [pair]);
   // The website's first screen hands over what the person typed there.
   useEffect(() => {
     if (typeof to === "string" && to.trim()) askFor(to.trim().slice(0, 120));
@@ -76,7 +90,7 @@ export default function Home() {
     </>
   );
   return (
-    <Page header={header} wide>
+    <Page header={header} wide scrollRef={page}>
       <View style={s.sample}>
         <Text style={s.sampleText}>
           {officialRoutes.length} operator-listed routes and {unofficialRoutes.length} local bus and
@@ -179,7 +193,7 @@ export default function Home() {
             {!valid && <Text style={ui.error}>Enter the budget as a number, or leave it empty.</Text>}
           </View>
         </View>
-        <View style={[s.stack, wide && s.column]}>
+        <View ref={results} style={[s.stack, wide && s.column]}>
           {wide && !ready && (
             <View style={s.empty}>
               <Image source={busIcon} style={s.emptyIcon} tintColor={color.green} />
