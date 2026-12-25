@@ -47,8 +47,8 @@ export default function Home() {
       setToText(place);
       setDestination(null);
     });
-  const page = useRef<ScrollView>(null);
-  const results = useRef<View>(null);
+  const page = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const results = useRef<React.ComponentRef<typeof View>>(null);
   // Once per pair of stops, so changing the budget doesn't move the page.
   const pair = from && destination && from !== destination ? `${from}|${destination}` : null;
   useEffect(() => {
@@ -56,7 +56,7 @@ export default function Home() {
     if (Platform.OS !== "web") Keyboard.dismiss();
     // The suggestions above the results close first; measure after that.
     const timer = setTimeout(() => {
-      const content = page.current?.getInnerViewRef() as unknown as View | null;
+      const content = page.current?.getInnerViewRef() as unknown as React.ComponentRef<typeof View> | null;
       if (content) results.current?.measureLayout(content, (_x, y) => page.current?.scrollTo({ y: Math.max(0, y - 12), animated: true }), () => {});
     }, 100);
     return () => clearTimeout(timer);
