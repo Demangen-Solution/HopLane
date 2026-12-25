@@ -2,6 +2,7 @@ import React, { useDeferredValue, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../ui/text";
 import { ui } from "../ui/styles";
+import { color } from "../ui/theme";
 import { areaGuide, findPlaces, nearStops, sureMatch } from "./findPlaces";
 import type { Area, Place } from "./findPlaces";
 const shown = 6, perKind = 4;
@@ -83,7 +84,11 @@ export default function StopField({ label, query, selected, onQuery, onSelect }:
       )}
       {inArea && guide && (
         <>
-          <Text style={ui.title}>Stops in {inArea.name}</Text>
+          {guide.stops.length + guide.groups.length > 0 && (
+            <Text accessibilityLiveRegion="polite" style={s.next}>
+              Now choose a {guide.stops.length ? "stop" : "place"} in {inArea.name}
+            </Text>
+          )}
           {guide.stops.length === 0 && <Text style={ui.note}>No listed stop here has a known map position.</Text>}
           {guide.stops.slice(0, openKind === "stops" ? 20 : perKind).map((n) => (
             <Pressable key={n.stop} accessibilityRole="button" onPress={() => onSelect(n.stop)} style={ui.choice}>
@@ -133,5 +138,6 @@ export default function StopField({ label, query, selected, onQuery, onSelect }:
 }
 const s = StyleSheet.create({
   group: { gap: 8 },
+  next: { fontSize: 17, lineHeight: 24, fontWeight: "700", backgroundColor: color.yellowTint, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14 },
   hint: { fontSize: 15, lineHeight: 22, color: "#5A3F00", fontWeight: "700" },
 });

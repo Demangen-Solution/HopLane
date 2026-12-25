@@ -54,7 +54,7 @@ async function run(width) {
   // An area opens its stops and well-known places; a place leads to its nearest stop.
   await field("Destination").fill("لیاری");
   await button(/^Lyari\s*Area/, false).first().click();
-  await see("Stops in Lyari");
+  await see("Now choose a stop in Lyari");
   for (const kind of ["Masjid", "Ground", "Market", "Hospital"]) await see(kind);
   await button(/^Kakri Ground\s*Ground/, false).first().click();
   await see(/is the nearest listed stop to Kakri Ground, about/);
