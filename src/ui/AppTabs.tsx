@@ -31,7 +31,7 @@ export default function AppTabs({ active, side }: { active: string; side: boolea
           <Pressable
             key={tab.href}
             accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
+            aria-selected={on}
             onPress={() => router.navigate(tab.href)}
             style={[s.tab, side && s.sideTab]}
           >

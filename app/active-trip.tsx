@@ -447,10 +447,7 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
                       <Pressable
                         key={v.id}
                         accessibilityRole="button"
-                        accessibilityState={{
-                          selected: selected === v.id,
-                          disabled: busy || !connected,
-                        }}
+                        aria-selected={selected === v.id}
                         disabled={busy || !connected}
                         style={[
                           ui.choice,

@@ -168,7 +168,7 @@ function DriverPanel() {
     try {
       await stopDriverTracking();
       setStatus(await trackingStatus());
-      setMessage("Tracking stopped.");
+      setMessage(status?.active ? "Tracking stopped." : "Tracking is not running.");
     } catch {
       setMessage(
         "Local tracking stopped or failed to verify; reconnect and retry Stop before signing out.",
@@ -205,7 +205,7 @@ function DriverPanel() {
         <Pressable
           key={b.id}
           accessibilityRole="button"
-          accessibilityState={{ selected: vehicle?.id === b.id }}
+          aria-selected={vehicle?.id === b.id}
           disabled={busy || !!status?.active}
           onPress={() => setVehicle(b)}
           style={[ui.choice, vehicle?.id === b.id && ui.chosen]}
@@ -219,7 +219,13 @@ function DriverPanel() {
       {!buses.length && <Text>No verified bus assignment.</Text>}
       <Pressable
         accessibilityRole="checkbox"
-        accessibilityState={{ checked: consent }}
+        aria-checked={consent}
+        onKeyDown={(e) => {
+          // A browser presses only buttons with Space; a checkbox needs it too.
+          if (Platform.OS !== "web" || e.nativeEvent.key !== " " || status?.active) return;
+          e.preventDefault();
+          setConsent(!consent);
+        }}
         disabled={!!status?.active}
         onPress={() => setConsent(!consent)}
         style={[ui.choice, consent && ui.chosen]}

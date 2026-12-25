@@ -236,7 +236,16 @@ try {
     await wheel.home();
     await wheel.button("Verified driver panel").click();
     await wheel.see(/TEST-1/);
-    await wheel.page.getByRole("checkbox").click();
+    await wheel.see("Tracking needs the HopLane Android app. This page can't track a bus.");
+    await wheel.button("Stop tracking").click();
+    await wheel.see("Tracking is not running.");
+    const consent = wheel.page.getByRole("checkbox");
+    assert.equal(await consent.getAttribute("aria-checked"), "false");
+    await consent.press("Space");
+    assert.equal(await consent.getAttribute("aria-checked"), "true");
+    await consent.press("Enter");
+    assert.equal(await consent.getAttribute("aria-checked"), "false");
+    await consent.click();
     await wheel.button("Start tracking").click();
     await wheel.see("Background tracking requires the installed native app.");
     await wheel.see(/Tracking: not active/);

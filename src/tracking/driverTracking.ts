@@ -33,7 +33,7 @@ export async function trackingStatus(): Promise<{
     expiresAt: null,
     vehicleId: null,
     lastSentAt: null,
-    error: "Native tracking is unavailable on web.",
+    error: "Tracking needs the HopLane Android app. This page can't track a bus.",
     upcoming: null,
     voiceLastAttemptAt: null,
   };
