@@ -72,12 +72,13 @@ export function canOperateDriver(profile: AccountProfile | null): boolean {
 export function canOperateAdmin(profile: AccountProfile | null): boolean {
   return profile?.role === "admin";
 }
+export const validEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 export function validateAccountForm(
   email: string,
   password: string,
   name?: string,
 ): string | null {
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+  if (!validEmail(email))
     return "Enter a valid email address.";
   if (password.length < 8) return "Use a password with at least 8 characters.";
   if (

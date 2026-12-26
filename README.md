@@ -81,4 +81,4 @@ The Karachi route lists were also collected on 23 December. They went into the a
 
 To check it: `TZ=Asia/Karachi git log --no-merges --date=local`
 
-[Demo and handoff](docs/DEMO_AND_HANDOFF.md) · [Blueprint](docs/PLAN.md) · [Admin operations](docs/ADMIN_OPERATIONS.md) · [Shared transport](docs/SHARED_TRANSPORT.md) · [Driver tracking](docs/DRIVER_TRACKING.md)
+[Demo and handoff](docs/DEMO_AND_HANDOFF.md) · [Blueprint](docs/PLAN.md) · [Admin operations](docs/ADMIN_OPERATIONS.md) · [Shared transport](docs/SHARED_TRANSPORT.md) · [Driver tracking](docs/DRIVER_TRACKING.md) · [Beta launch](docs/BETA_LAUNCH.md) · [Android signing](docs/ANDROID_SIGNING.md)
