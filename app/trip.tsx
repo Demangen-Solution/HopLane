@@ -9,10 +9,13 @@ import { fareText } from "../src/routes/planTrips";
 import { board, cancel, getOff } from "../src/routes/trip";
 import { setTrip, useTrip } from "../src/routes/tripStore";
 import Points from "../src/rewards/Points";
+import ReportRoute from "../src/beta/ReportRoute";
+import { useAuth } from "../src/auth/AuthProvider";
 import ShareTrip from "../src/family/ShareTrip";
 import { stopListedShare } from "../src/family/api";
 export default function TripScreen() {
   const trip = useTrip();
+  const { member } = useAuth();
   if (!trip)
     return (
       <View style={s.empty}>
@@ -101,6 +104,7 @@ export default function TripScreen() {
         {ride.stops.map((stop, i) => (
           <Text key={i} style={i === 0 || i === ride.stops.length - 1 ? ui.title : undefined}>{stop}</Text>
         ))}
+        {member && <ReportRoute key={`${ride.id} ${ride.from} ${ride.to}`} code={ride.code} from={ride.from} to={ride.to} />}
       </View>
       {trip.status === "active" && (
         <ShareTrip key={trip.pointsId} tripId={trip.pointsId} done={steps.filter((step) => step.done).length} total={steps.length} />

@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { Platform, View, useWindowDimensions } from "react-native";
 import { useFonts } from "expo-font";
 import { Stack, usePathname } from "expo-router";
+import { watchErrors } from "../src/monitor/errors";
 import AppTabs, { activeTab } from "../src/ui/AppTabs";
 import InstallBanner from "../src/ui/InstallBanner";
 import { color, fontFiles } from "../src/ui/theme";
@@ -12,6 +13,8 @@ import {
   updateTrackingAuth,
   stopDriverTracking,
 } from "../src/tracking/driverTracking";
+watchErrors();
+export { default as ErrorBoundary } from "../src/monitor/Crashed";
 function TrackingAuthBridge() {
   const { session, initializing } = useAuth();
   const previous = useRef<string | null>(null);
@@ -44,6 +47,8 @@ const titles = {
   index: "HopLane: Karachi bus trips by fare and changes",
   "for-drivers": "HopLane for bus drivers",
   about: "About HopLane",
+  privacy: "Privacy policy | HopLane",
+  terms: "Terms of use | HopLane",
   plan: "Plan a trip | HopLane",
   trip: "Your trip | HopLane",
   driver: "Driver shift | HopLane",
@@ -56,7 +61,7 @@ const titles = {
   family: "Private trip | HopLane",
 };
 // The website, the account form and a family member's private link need no account.
-const open = new Set(["for-drivers", "about", "account", "family", "+not-found", ...(web ? ["index"] : [])]);
+const open = new Set(["for-drivers", "about", "privacy", "terms", "account", "family", "+not-found", ...(web ? ["index"] : [])]);
 function Gate({ screen, children }: { screen: string; children: React.ReactElement }) {
   const { configured, initializing, member } = useAuth();
   if (!configured || member || open.has(screen)) return children;

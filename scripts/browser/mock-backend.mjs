@@ -12,6 +12,8 @@ const { PGlite } = requireDb("@electric-sql/pglite");
 const { postgis } = requireDb("@electric-sql/pglite-postgis");
 export const BACKEND = "https://backend.hoplane.invalid";
 export const PASSWORD = "synthetic-pass-1";
+/** The code every synthetic email carries. */
+export const CODE = "482913";
 const cors = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "*",
@@ -43,6 +45,7 @@ export async function createBackend() {
     await db.exec(await readFile(new URL(file, dir), "utf8"));
   const users = new Map();
   const calls = [];
+  const emails = [];
   /** RPC name -> "error" | "abort": simulates an outage of one call. */
   const outage = new Map();
   async function addUser(email, name, role = "passenger") {
@@ -128,11 +131,33 @@ export async function createBackend() {
         throw Error("Unhandled table " + url.pathname);
     }
   }
-  function auth(path, data) {
+  function auth(path, data, headers) {
     if (path === "logout") return reply(204);
+    // Like the hosted service, these don't say whether the address has an account.
+    if (path === "recover" || path === "resend") {
+      emails.push({ kind: path, to: data.email });
+      return reply(200, {});
+    }
+    if (path === "verify") {
+      const user = users.get(data.email);
+      if (!user || data.token !== CODE || !["email", "recovery"].includes(data.type))
+        return reply(403, { code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" });
+      user.confirmed = true;
+      return reply(200, session(user));
+    }
+    if (path === "user") {
+      const user = [...users.values()].find((u) => u.id === subject(headers));
+      if (!user) return reply(401, { error_code: "no_authorization", msg: "Sign in required" });
+      if (data.password === user.password) return reply(422, { error_code: "same_password", msg: "Same password" });
+      if (/^password/.test(data.password)) return reply(422, { error_code: "weak_password", msg: "Weak password", weak_password: { reasons: ["pwned"] } });
+      user.password = data.password;
+      return reply(200, publicUser(user));
+    }
     if (path === "token") {
       const user = users.get(data.email);
-      return user && user.confirmed && user.password === data.password
+      const known = user && user.password === data.password;
+      if (known && !user.confirmed) return reply(400, { error_code: "email_not_confirmed", msg: "Email not confirmed" });
+      return known
         ? reply(200, session(user))
         : reply(400, {
             error_code: "invalid_credentials",
@@ -157,7 +182,7 @@ export async function createBackend() {
       return reply(200, publicUser(user));
     }
     if (url.pathname.startsWith("/auth/v1/"))
-      return auth(url.pathname.slice(9), data) ?? reply(404, {});
+      return auth(url.pathname.slice(9), data, headers) ?? reply(404, {});
     const uid = subject(headers);
     const name = url.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/)?.[1];
     calls.push({ name: name ?? url.pathname, args: data });
@@ -194,6 +219,7 @@ export async function createBackend() {
     db,
     users,
     calls,
+    emails,
     outage,
     handle,
     as,

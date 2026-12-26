@@ -11,7 +11,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { launchBrowser } from "./runtime.mjs";
-import { createBackend, PASSWORD } from "./mock-backend.mjs";
+import { createBackend, CODE, PASSWORD } from "./mock-backend.mjs";
 const root = path.resolve(process.argv[2] ?? "./dist-roles");
 const shots = process.env.HOPLANE_QA_SCREENSHOT_DIR;
 const types = { ".js": "application/javascript", ".mjs": "application/javascript", ".html": "text/html", ".css": "text/css", ".png": "image/png", ".ico": "image/x-icon" };
@@ -138,9 +138,9 @@ try {
   });
   await check("account: wrong password shows an error and stays signed out", async () => {
     await guest.login("rider@example.test", "wrong-password");
-    await guest.see("Could not sign in. Check your email, password and email confirmation.");
+    await guest.see("Could not sign in. Check your email and password.");
   });
-  await check("account: sign-up needs a name, then asks for email confirmation", async () => {
+  await check("account: sign-up needs a name, then asks for the emailed code", async () => {
     await guest.page.getByText("New here? Create account").click();
     await guest.field("Email").fill("new@example.test");
     await guest.field("Password").fill(PASSWORD);
@@ -148,11 +148,69 @@ try {
     await guest.see(/name/i);
     await guest.field("Display name").fill("New Person");
     await guest.button("Create account").click();
-    await guest.see("Check your email for confirmation. Open the link, then return and sign in.");
+    await guest.see("We emailed you a code. If none comes, you may already have an account: sign in or reset your password.");
   });
   await check("account: unconfirmed account cannot sign in", async () => {
     await guest.login("new@example.test");
-    await guest.see("Could not sign in. Check your email, password and email confirmation.");
+    await guest.see(/Confirm your email first/);
+    await guest.shot("confirm-email-390");
+  });
+  await check("account: a forgotten password is replaced with an emailed code", async () => {
+    const p = guest.page;
+    await p.goto(base + "/plan");
+    await guest.button("Forgot your password?").click();
+    await guest.button("Email me a code").click();
+    await guest.see("Enter a valid email address.");
+    await guest.field("Email").fill("skew@example.test");
+    await guest.button("Email me a code").click();
+    await guest.see(/If this email has an account/);
+    await guest.field("New password").fill("password1");
+    await guest.field("Code from the email").fill("12");
+    await guest.button("Change password").click();
+    await guest.see(/at least 6 digits/);
+    await guest.field("Code from the email").fill("000000");
+    await guest.button("Change password").click();
+    await guest.see(/wrong or too old/);
+    await guest.field("Code from the email").fill(CODE);
+    await guest.button("Change password").click();
+    await guest.see(/too easy to guess/);
+    await guest.shot("reset-password-390");
+    await guest.field("New password").fill("a-better-secret");
+    await guest.button("Change password").click();
+    await guest.see("Where are you going?");
+    await guest.page.goto(base + "/account");
+    await guest.button("Sign out").click();
+    await guest.login("skew@example.test");
+    await guest.see("Could not sign in. Check your email and password.");
+    // Later checks sign in with the shared synthetic password.
+    backend.users.get("skew@example.test").password = PASSWORD;
+  });
+  await check("account: an unknown address gets the same answer", async () => {
+    await guest.button("Forgot your password?").click();
+    await guest.field("Email").fill("nobody@example.test");
+    await guest.button("Email me a code").click();
+    await guest.see(/If this email has an account/);
+  });
+  await check("account: the emailed code confirms a new account and opens it", async () => {
+    await guest.login("new@example.test");
+    await guest.button("Send a new code").click();
+    await guest.see(/a new code is on its way/);
+    assert.deepEqual(backend.emails.at(-1), { kind: "resend", to: "new@example.test" });
+    await guest.field("Code from the email").fill(CODE);
+    await guest.button("Confirm email").click();
+    await guest.see("Verified account role: passenger");
+    await guest.button("Sign out").click();
+    await guest.see("Signed out.");
+  });
+  await check("privacy and terms open signed out, at phone and desktop width", async () => {
+    for (const width of [380, 1366]) for (const [path, title] of [["/privacy", "Privacy policy"], ["/terms", "Terms of use"]]) {
+      await guest.page.setViewportSize({ width, height: 900 });
+      await guest.page.goto(base + path);
+      await guest.page.getByRole("heading", { name: title }).waitFor();
+      assert(!(await guest.overflow()));
+      await guest.shot(`${path.slice(1)}-${width}`);
+    }
+    await guest.page.setViewportSize({ width: 390, height: 900 });
   });
   await check("signed out: planner, driver, admin and trip screens stay closed", async () => {
     for (const path of ["/", "/plan", "/trip", "/shared-transport", "/passenger-planner", "/verified-driver", "/driver", "/admin", `/active-trip?tripId=${rider.id}`]) {
@@ -269,6 +327,46 @@ try {
     await ui.button("Find matching bus routes").click();
   };
   const cancelElsewhere = () => backend.db.query("update public.trips set status='cancelled' where status='active' and passenger_id=$1", [rider.id]);
+  await check("beta: a rider reports a route, the admin sees and closes it, errors are counted", async () => {
+    const r = await open(380);
+    await r.login("rider@example.test");
+    await r.see("Verified account role: passenger");
+    await r.page.goto(base + "/plan");
+    await r.button("Lee Market to Saddar").click();
+    await r.page.getByRole("button", { name: /Unconfirmed route/ }).first().click();
+    const ask = r.page.getByRole("button", { name: /^Is .+ wrong\? Tell us$/ }).first();
+    await ask.click();
+    await r.button("Send report").click();
+    await r.see("Choose what is wrong.");
+    await r.page.getByRole("radio", { name: "Something else" }).click();
+    await r.button("Send report").click();
+    await r.see("Write what is wrong.");
+    await r.field("What should it say?").fill("It turns at Numaish");
+    await r.shot("report-380");
+    assert(!(await r.overflow()));
+    backend.outage.set("report_route", "error");
+    await r.button("Send report").click();
+    await r.see(/Not sent/);
+    backend.outage.delete("report_route");
+    await r.button("Send report").click();
+    await r.see(/Shukriya/);
+    await r.page.evaluate(() => { setTimeout(() => { throw new Error("synthetic crash for rider@example.test"); }, 0); });
+    await r.page.waitForTimeout(500);
+    assert.equal(backend.calls.filter((c) => c.name === "log_app_error").length, 1);
+    await r.context.close();
+    const b = await open(380);
+    await b.login("admin@example.test");
+    await b.see("Verified account role: admin");
+    await b.page.goto(base + "/admin");
+    await b.see("Route reports: 1 open");
+    await b.see(/It turns at Numaish/);
+    await b.see("synthetic crash for [email]");
+    assert(!(await b.overflow()));
+    await b.shot("admin-overview-380");
+    await b.page.getByRole("button", { name: /Close report/ }).click();
+    await b.see("Route reports: 0 open");
+    await b.context.close();
+  });
   await check("passenger: role verified; no admin or driver entry on home", async () => {
     await phone.login("rider@example.test");
     await phone.see("Verified account role: passenger");

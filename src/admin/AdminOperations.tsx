@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { parseOperatingRules } from "./operatingRules";
+import BetaOverview from "./BetaOverview";
 import { parseSharedPublish } from "./sharedGuidance";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../ui/text";
@@ -289,6 +290,7 @@ export function AdminOperations({
         </>
       }
     >
+      <BetaOverview rpc={rpc} />
       <View style={s.actions}>
         {(Object.keys(fields) as Action[]).map((a) => (
           <Pressable

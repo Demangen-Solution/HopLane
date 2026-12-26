@@ -1,4 +1,5 @@
 import * as SecureStore from "expo-secure-store";
+export { memorySessionStorage } from "./storage.ts";
 import { chunkedSecureStorage } from "./secureChunks";
 const options = {
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,

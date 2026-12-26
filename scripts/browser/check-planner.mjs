@@ -131,7 +131,7 @@ async function run(width) {
     assert(!/\bdemo\b|simulat|synthetic|sample/i.test(await page.evaluate(() => document.body.innerText)), `${route} still reads like a demo`);
   }
 
-  for (const route of ["/", "/plan", "/for-drivers", "/about", "/trip", "/driver", "/shared-transport", "/passenger-planner", "/active-trip", "/verified-driver", "/admin", "/account", "/family", "/missing"]) {
+  for (const route of ["/", "/plan", "/for-drivers", "/about", "/privacy", "/terms", "/trip", "/driver", "/shared-transport", "/passenger-planner", "/active-trip", "/verified-driver", "/admin", "/account", "/family", "/missing"]) {
     await page.goto(base + route);
     await page.waitForFunction(() => document.body.innerText.trim().length > 10);
     assert(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), `${route} overflows at ${width}px`);
@@ -141,7 +141,7 @@ async function run(width) {
   await see("Where are you going?");
   assert.deepEqual(errors, []);
   await context.close();
-  console.log(`PASS planner at ${width}px: real routes, Urdu search, area and place search, budget, changes, trip kept after reload, cancel, no demo wording, no overflow on 14 addresses, no page errors`);
+  console.log(`PASS planner at ${width}px: real routes, Urdu search, area and place search, budget, changes, trip kept after reload, cancel, no demo wording, no overflow on 16 addresses, no page errors`);
 }
 try {
   await Promise.all([360, 1440].map(run));

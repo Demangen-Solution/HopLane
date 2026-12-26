@@ -1,5 +1,5 @@
 import { stopDriverTracking } from "../tracking/driverTracking";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../ui/text";
 import Page from "../ui/Page";
@@ -11,11 +11,13 @@ import {
   useAuth,
   useOptionalAuth,
 } from "./AuthProvider";
-import { supabase } from "./client";
+import { createRecoveryClient, supabase } from "./client";
+import { passwordReset, readCode, resetMessages } from "./recovery";
 import Points from "../rewards/Points";
 import { deleteAccount, deleteMessages } from "./deleteAccount";
 import {
   validateAccountForm,
+  validEmail,
   canOperateDriver,
   canOperateAdmin,
 } from "./validation";
@@ -45,15 +47,112 @@ function Button({
     </Pressable>
   );
 }
+function Choice({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}>
+      <Text style={ui.link}>{label}</Text>
+    </Pressable>
+  );
+}
+/** "confirm" and "reset" wait for a code from an email; "forgot" asks for one. */
+type Mode = "signin" | "signup" | "confirm" | "forgot" | "reset";
+const titles: Record<Mode, string> = {
+  signin: "Sign in",
+  signup: "Create your account",
+  confirm: "Confirm your email",
+  forgot: "Reset your password",
+  reset: "Choose a new password",
+};
+const actions: Record<Mode, string> = {
+  signin: "Sign in",
+  signup: "Create account",
+  confirm: "Confirm email",
+  forgot: "Email me a code",
+  reset: "Change password",
+};
+const offline = "Connection unavailable. Retry when online.";
+const tooMany = "Too many tries. Wait a few minutes, then try again.";
+const badCode = "Enter the code from the email. It has at least 6 digits.";
 function Account({ gate = false }: { gate?: boolean }) {
   const auth = useAuth();
-  const [signup, setSignup] = useState(false);
+  const [mode, setMode] = useState<Mode>("signin");
+  const signup = mode === "signup";
+  const [code, setCode] = useState("");
+  const reset = useRef<ReturnType<typeof passwordReset> | null>(null);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [deleting, setDeleting] = useState(false);
+  function go(next: Mode, note = "") {
+    setMode(next);
+    setMessage(note);
+    setPassword("");
+    setCode("");
+  }
+  async function sendCode(kind: "signup" | "recovery") {
+    if (!supabase || busy) return;
+    if (!validEmail(email)) return setMessage("Enter a valid email address.");
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } =
+        kind === "signup"
+          ? await supabase.auth.resend({ type: "signup", email: email.trim() })
+          : await supabase.auth.resetPasswordForEmail(email.trim());
+      if (error)
+        setMessage(error.status === 429 ? tooMany : "Could not send the email. Try again in a few minutes.");
+      // The same words whether or not the account exists, so nobody can test an address here.
+      else if (kind === "signup") go("confirm", "If this email is waiting to be confirmed, a new code is on its way.");
+      else go("reset", "If this email has an account, a code is on its way. Check your spam folder too.");
+    } catch {
+      setMessage(offline);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function confirmEmail() {
+    const token = readCode(code);
+    if (!supabase || busy) return;
+    if (!validEmail(email)) return setMessage("Enter a valid email address.");
+    if (!token) return setMessage(badCode);
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token, type: "email" });
+      if (!error) go("signin");
+      else if (error.status === 429) setMessage(tooMany);
+      else setMessage(error.code === "otp_expired" ? resetMessages.wrong_code : "Your email was not confirmed. Check your connection and try again.");
+    } catch {
+      setMessage(offline);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function changePassword() {
+    const token = readCode(code);
+    if (!supabase || busy) return;
+    const error = validateAccountForm(email, password);
+    if (error) return setMessage(error);
+    if (!token) return setMessage(badCode);
+    setBusy(true);
+    setMessage("");
+    try {
+      const recovery = createRecoveryClient();
+      if (!reset.current && recovery) reset.current = passwordReset(recovery);
+      const outcome = (await reset.current?.(email.trim(), token, password)) ?? "refused";
+      if (outcome !== "changed") return setMessage(resetMessages[outcome]);
+      reset.current = null;
+      const signedIn = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      go("signin", signedIn.error ? "Your password is changed. Sign in with it." : "");
+    } catch {
+      setMessage(resetMessages.refused);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const act = { signin: submit, signup: submit, confirm: confirmEmail, forgot: () => sendCode("recovery"), reset: changePassword }[mode];
   async function submit() {
     if (!supabase || busy) return;
     const error = validateAccountForm(
@@ -77,13 +176,13 @@ function Account({ gate = false }: { gate?: boolean }) {
         if (response.error)
           setMessage("Could not create account. Check your details or retry.");
         else {
-          setPassword("");
           setName("");
-          // They have an account now, so signing out leads back to "Sign in".
-          setSignup(false);
-          if (!response.data.session)
-            setMessage(
-              "Check your email for confirmation. Open the link, then return and sign in.",
+          // With a session they have an account now, so signing out leads back to "Sign in".
+          if (response.data.session) go("signin");
+          else
+            go(
+              "confirm",
+              "We emailed you a code. If none comes, you may already have an account: sign in or reset your password.",
             );
         }
       } else {
@@ -91,9 +190,11 @@ function Account({ gate = false }: { gate?: boolean }) {
           email: email.trim(),
           password,
         });
-        if (response.error)
+        if (response.error?.code === "email_not_confirmed")
+          go("confirm", "Confirm your email first. Enter the code we emailed you, or ask for a new one.");
+        else if (response.error)
           setMessage(
-            "Could not sign in. Check your email, password and email confirmation.",
+            response.error.status === 429 ? tooMany : "Could not sign in. Check your email and password.",
           );
         else setPassword("");
       }
@@ -162,7 +263,7 @@ function Account({ gate = false }: { gate?: boolean }) {
       <Text accessibilityRole="header" style={ui.heading}>
         {gate ? "Sign in to use HopLane" : "Your account"}
       </Text>
-      {gate && <Text>An account is free and works straight away.</Text>}
+      {gate && <Text>An account is free.</Text>}
     </>}>
       <View style={ui.panel}>
         {!auth.configured ? (
@@ -272,12 +373,17 @@ function Account({ gate = false }: { gate?: boolean }) {
         ) : (
           <>
             <Text style={ui.title}>
-              {signup ? "Create your account" : "Sign in"}
+              {titles[mode]}
             </Text>
-            <Text style={ui.note}>
-              Same account for all users. Driver access requires admin
-              verification.
-            </Text>
+            {(mode === "signin" || signup) && (
+              <Text style={ui.note}>
+                Same account for all users. Driver access requires admin
+                verification.
+              </Text>
+            )}
+            {mode === "forgot" && (
+              <Text style={ui.note}>We'll email you a code. You need it to choose a new password.</Text>
+            )}
             {signup && (
               <TextInput
                 style={ui.input}
@@ -301,43 +407,62 @@ function Account({ gate = false }: { gate?: boolean }) {
               autoComplete="email"
               editable={!busy}
             />
-            <TextInput
-              style={ui.input}
-              accessibilityLabel="Password"
-              placeholder="Password (at least 8 characters)"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete={signup ? "new-password" : "current-password"}
-              editable={!busy}
-            />
-            <Button
-              label={
-                busy ? "Please wait…" : signup ? "Create account" : "Sign in"
-              }
-              onPress={submit}
-              disabled={busy}
-            />
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                setSignup(!signup);
-                setMessage("");
-                setPassword("");
-              }}
-              disabled={busy}
-            >
-              <Text style={ui.link}>
-                {signup
-                  ? "Already have an account? Sign in"
-                  : "New here? Create account"}
+            {(mode === "confirm" || mode === "reset") && (
+              <TextInput
+                style={ui.input}
+                accessibilityLabel="Code from the email"
+                placeholder="Code from the email"
+                value={code}
+                onChangeText={setCode}
+                keyboardType="number-pad"
+                autoComplete="one-time-code"
+                editable={!busy}
+                maxLength={20}
+              />
+            )}
+            {(mode === "signin" || signup || mode === "reset") && (
+              <TextInput
+                style={ui.input}
+                accessibilityLabel={mode === "reset" ? "New password" : "Password"}
+                placeholder={`${mode === "reset" ? "New password" : "Password"} (at least 8 characters)`}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                autoCapitalize="none"
+                autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                editable={!busy}
+              />
+            )}
+            {signup && (
+              <Text style={ui.note}>
+                By creating an account you accept the <Link href="/terms" style={s.inline}>terms</Link> and
+                the <Link href="/privacy" style={s.inline}>privacy policy</Link>.
               </Text>
-            </Pressable>
-            <Text style={ui.note}>
-              To delete your account and its data, sign in and choose Delete
-              account.
-            </Text>
+            )}
+            <Button
+              label={busy ? "Please wait…" : actions[mode]}
+              onPress={act}
+              disabled={busy}
+            />
+            {mode === "signin" && <Choice label="Forgot your password?" onPress={() => go("forgot")} disabled={busy} />}
+            {(mode === "confirm" || mode === "reset") && (
+              <Choice
+                label="Send a new code"
+                onPress={() => sendCode(mode === "confirm" ? "signup" : "recovery")}
+                disabled={busy}
+              />
+            )}
+            <Choice
+              label={mode === "signin" ? "New here? Create account" : signup ? "Already have an account? Sign in" : "Back to sign in"}
+              onPress={() => go(mode === "signin" ? "signup" : "signin")}
+              disabled={busy}
+            />
+            {(mode === "signin" || signup) && (
+              <Text style={ui.note}>
+                To delete your account and its data, sign in and choose Delete
+                account.
+              </Text>
+            )}
           </>
         )}
         {!!message && (
@@ -345,6 +470,10 @@ function Account({ gate = false }: { gate?: boolean }) {
             {message}
           </Text>
         )}
+      </View>
+      <View style={s.legal}>
+        <Link href="/privacy" style={ui.link}>Privacy policy</Link>
+        <Link href="/terms" style={ui.link}>Terms of use</Link>
       </View>
     </Page>
   );
@@ -363,6 +492,8 @@ export default function AccountRoute() {
 }
 const s = StyleSheet.create({
   back: { color: color.ink, fontFamily: font.bold, fontSize: 15, paddingVertical: 6 },
+  legal: { flexDirection: "row", flexWrap: "wrap", gap: 20 },
+  inline: { color: color.green, textDecorationLine: "underline" },
   danger: { borderWidth: 1.5, borderColor: color.danger, borderRadius: 10, padding: 16, gap: 12 },
   dangerButton: { backgroundColor: color.danger, borderColor: color.danger },
 });
