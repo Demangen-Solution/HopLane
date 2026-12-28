@@ -324,7 +324,7 @@ function Account({ gate = false }: { gate?: boolean }) {
                 </Text>
                 <Text style={ui.note}>
                   This permanently deletes your profile, trips, family links,
-                  reward points and driver shifts. An active trip or shift ends
+                  coins, shop orders and driver shifts. An active trip or shift ends
                   now. This cannot be undone.
                 </Text>
                 <TextInput

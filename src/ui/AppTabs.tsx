@@ -10,7 +10,7 @@ const tabs: Tab[] = [
   { href: "/plan", label: "Plan", icon: require("../../assets/brand/tab-plan.png"), also: ["/trip"] },
   { href: "/passenger-planner", label: "Live routes", icon: require("../../assets/brand/tab-bus.png"), also: ["/active-trip"] },
   { href: "/shared-transport", label: "Rickshaw", icon: require("../../assets/brand/tab-rickshaw.png") },
-  { href: "/account", label: "Account", icon: require("../../assets/brand/tab-account.png") },
+  { href: "/account", label: "Account", icon: require("../../assets/brand/tab-account.png"), also: ["/shop"] },
 ];
 /** On a phone the planner is the first screen, so "/" counts as Plan there. */
 export function activeTab(path: string, planAtRoot: boolean) {

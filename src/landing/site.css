@@ -75,6 +75,7 @@
 .site .count { color: var(--yellow); font-size: clamp(9rem, 20vw, 17rem); line-height: .92; margin-bottom: -.12em; }
 
 .site .also { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px clamp(28px, 4vw, 64px); padding: 0 var(--pad) clamp(72px, 10vw, 130px); }
+@media (min-width: 900px) { .site .also.two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .site .also h2 { font-size: 1.75rem; }
 .site .also p { margin-top: 12px; }
 

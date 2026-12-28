@@ -149,6 +149,17 @@ export default function Landing() {
           </div>
         </section>
 
+        <section className="also two">
+          <div>
+            <h2>Know when it comes</h2>
+            <p>Tap when you're waiting and when you get on. The next rider sees how long people wait, and about when a bus that someone boarded up the line will reach them.</p>
+          </div>
+          <div>
+            <h2>Ride, earn coins</h2>
+            <p>Finished trips earn coins for HopLane shirts, caps and mugs. The shop shows what each one costs and what's in stock.</p>
+          </div>
+        </section>
+
         <section className="end">
           <h2>Try a trip now</h2>
           <p>Pick two stops, areas or places and see which buses join them. The account is free.</p>

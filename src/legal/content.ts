@@ -5,7 +5,7 @@ export const isDraft = Object.values(operator).some((value) => !value.trim());
 const contact = operator.email || "the contact address that will be added here";
 export type Section = { title: string; text?: string[]; list?: string[] };
 export type LegalPage = { title: string; intro: string; sections: Section[] };
-export const updated = "26 December 2026";
+export const updated = "28 December 2026";
 export const draftNotice = "This is a draft. The operator's name, address and email are still to be added.";
 export const privacy: LegalPage = {
   title: "Privacy policy",
@@ -19,7 +19,9 @@ export const privacy: LegalPage = {
       title: "What we keep, and why",
       list: [
         "Your name and email, to sign you in. Your password is stored in protected form and we cannot read it.",
-        "Trips you start: the first and last stop, the time, how many steps you marked, and your points.",
+        "Trips you start: the first and last stop, the time, how many steps you marked, and your coins.",
+        "When you tap that you're waiting or that you got on: the bus, the stop and the time. Other riders see the stop and how long ago, never who tapped.",
+        "If you order from the coin shop: the name, phone number and address you give for delivery.",
         "Mistakes you report about a route: the route, the two stops, your reason and your note.",
         "The days on which you opened the app, to count how many people use it.",
         "When the app fails: the error, the screen, the app version and whether it was Android or the web. This is kept without your name or account.",
@@ -57,8 +59,10 @@ export const privacy: LegalPage = {
     {
       title: "How long we keep it",
       list: [
-        "Your account, trips, points and route reports: until you delete your account",
+        "Your account, trips, coins and route reports: until you delete your account",
         "The days you opened the app: 90 days",
+        "Waiting and boarding taps: 90 days",
+        "A delivery address: 30 days after we send the order. It is removed at once if the order is cancelled",
         "Errors: 30 days",
         "Voice request counts: about a day",
       ],
@@ -66,7 +70,7 @@ export const privacy: LegalPage = {
     {
       title: "Your choices",
       text: [
-        "Open Your account and choose Delete account to remove your profile, trips, reports, points and links at once. Copies in backups go later, on our hosting provider's schedule.",
+        "Open Your account and choose Delete account to remove your profile, trips, reports, coins, orders and links at once. Copies in backups go later, on our hosting provider's schedule.",
         `To see or correct your information, or if you can't sign in, write to ${contact}. We answer within 30 days.`,
         "You can refuse location and microphone access in your phone's settings. You can still plan by typing.",
       ],
@@ -84,7 +88,7 @@ export const terms: LegalPage = {
       list: [
         "Routes marked unconfirmed come from riders' lists. They can be wrong or out of date.",
         "Fares are reported ranges. The conductor decides what you pay.",
-        "HopLane doesn't know bus times on the listed routes.",
+        "The time a bus may come is an estimate from other riders' taps. A bus can be earlier, later or not come.",
         "HopLane doesn't run any bus and is not part of any bus operator.",
         "Don't rely on HopLane in an emergency.",
       ],
@@ -98,8 +102,8 @@ export const terms: LegalPage = {
       ],
     },
     {
-      title: "Points",
-      text: ["You can earn points for finished trips. They have no cash value, can't be passed on, and the rules can change. We can remove points earned from trips that didn't happen."],
+      title: "Coins and the coin shop",
+      text: ["You can earn coins for finished trips and spend them on items in the coin shop while stock lasts. Coins can't be changed into cash or passed on, and prices and rules can change.", "We check each order. We can refuse one, and the coins go back, if the trips behind it didn't happen or we can't deliver to the address."],
     },
     {
       title: "If something goes wrong",

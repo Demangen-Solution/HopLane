@@ -57,6 +57,7 @@ const titles = {
   "active-trip": "Your live trip | HopLane",
   "shared-transport": "Chingchi and shared rickshaw | HopLane",
   "verified-driver": "Driver shift | HopLane",
+  shop: "Coin shop | HopLane",
   admin: "Administration | HopLane",
   family: "Private trip | HopLane",
 };

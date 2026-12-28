@@ -609,11 +609,11 @@ function PassengerTrip({ owner, trip }: { owner: string; trip: string }) {
               <Text style={ui.title}>
                 {context.reward
                   ? context.reward.points +
-                    " reward points awarded once by the server"
-                  : "Reward not confirmed. Refresh to check."}
+                    " coins earned"
+                  : "Coins not confirmed. Refresh to check."}
               </Text>
               <Text style={ui.note}>
-                Redemption coming soon. Points have no cash value. GPS stopped.
+                Spend them in the coin shop, under Account. GPS stopped.
               </Text>
             </View>
           )}

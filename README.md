@@ -23,7 +23,8 @@ Type or say a place, in English, Roman Urdu or Urdu. HopLane finds the closest l
 - **Interchangeable buses on one card**, such as "51 / 51-A / 55, then Mashriq".
 - **Step-by-step trip** that survives a restart and works offline once loaded. The rider moves it along; nothing is tracked.
 - **Urdu voice input** that fills in the destination and budget for the rider to check.
-- **Chingchi guide** and **points** for finished trips. Points have no cash value.
+- **When the bus may come**, estimated from other riders' taps.
+- **Chingchi guide**, and **coins** for finished trips that buy HopLane shirts, caps and mugs. Coins can't be changed into cash.
 - **Live bus panel** for drivers, passengers and admins: "I'm waiting", arrival estimates and family sharing links. It has been tested against a test backend only, not yet with a real driver and bus.
 
 ## Run it locally
@@ -39,7 +40,7 @@ The Expo app shares web and native React Native code. Android development builds
 ## Karachi routes
 The planner holds 201 real routes: 17 Peoples Bus routes, the Green and Orange metro lines, and 108 local bus and 74 chingchi routes from riders' lists, which the app marks as unconfirmed. It gives stop names, changes and reported fare ranges. Operators don't publish times or exact boarding points, so it gives none. A search for an area such as Lyari shows its stops, mosques, grounds and markets, and each place leads to its nearest listed stop. [Sources and terms](data/routes/SOURCES.md).
 
-The app needs a free account; the website pages don't. A finished trip of 10 minutes or more earns 10 points, up to 4 trips a day, counted by the server. The rider reports these trips, so points have no cash value.
+The app needs a free account; the website pages don't. A finished trip of 10 minutes or more earns 10 coins, up to 4 trips a day, counted by the server. The rider reports these trips, so an admin looks at each coin shop order before anything is sent.
 
 Bus tracking and "I'm waiting" are a separate, checked catalogue in Supabase, which an admin fills and publishes. It refuses incomplete or expired data. Bike/car booking, partner redemption and monetization are future roadmap items.
 
@@ -81,4 +82,4 @@ The Karachi route lists were also collected on 23 December. They went into the a
 
 To check it: `TZ=Asia/Karachi git log --no-merges --date=local`
 
-[Demo and handoff](docs/DEMO_AND_HANDOFF.md) · [Blueprint](docs/PLAN.md) · [Admin operations](docs/ADMIN_OPERATIONS.md) · [Shared transport](docs/SHARED_TRANSPORT.md) · [Driver tracking](docs/DRIVER_TRACKING.md) · [Beta launch](docs/BETA_LAUNCH.md) · [Android signing](docs/ANDROID_SIGNING.md)
+[Demo and handoff](docs/DEMO_AND_HANDOFF.md) · [Blueprint](docs/PLAN.md) · [Admin operations](docs/ADMIN_OPERATIONS.md) · [Shared transport](docs/SHARED_TRANSPORT.md) · [Driver tracking](docs/DRIVER_TRACKING.md) · [Beta launch](docs/BETA_LAUNCH.md) · [Android signing](docs/ANDROID_SIGNING.md) · [Google Play](docs/PLAY_STORE.md) · [Bus times](docs/BUS_TIMES.md) · [Coins](docs/REWARDS.md)

@@ -16,6 +16,7 @@ import { beginTrip } from "../src/routes/tripStore";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import VoiceDestination from "../src/components/VoiceDestination";
 import TravelQuestionAudio from "../src/components/TravelQuestionAudio";
+import BusTimesNote from "../src/routes/BusTimesNote";
 import ReportRoute from "../src/beta/ReportRoute";
 import { useAuth } from "../src/auth/AuthProvider";
 const orders: [Order, string][] = [["balanced", "Fewest changes"], ["fastest", "Fewest stops"], ["cheapest", "Lowest fare"]];
@@ -249,8 +250,8 @@ export default function Home() {
                 ); })
               )}
               <Text style={ui.note}>
-                Fares are reported ranges that depend on distance. Operators don't publish bus
-                times, so HopLane can't say how long a trip takes.
+                Fares are reported ranges that depend on distance. Choose a trip to
+                see when its bus may come, as far as other riders' taps can tell.
               </Text>
             </View>
           )}
@@ -274,6 +275,7 @@ export default function Home() {
                           {[!r.official && "Unconfirmed route.", r.note].filter(Boolean).join(" ")}
                         </Text>
                       )}
+                      {i === 0 && member && <BusTimesNote ride={r} />}
                       {otherBuses(plan, i).map((o) => (
                         <Text key={o.code} style={ui.note}>
                           Or take {o.code} towards {o.towards}.{o.note ? ` ${o.note}` : ""}

@@ -3,13 +3,14 @@
 Do these in order. The app keeps working between steps.
 
 1. **Operator details.** Fill `operator` in `src/legal/content.ts`. Until then the privacy policy and terms show a draft notice.
-2. **Database.** Apply `supabase/migrations/024_beta_feedback.sql` before the website is deployed. Without it, route reports answer "Not sent", and daily counts and errors are lost without a message.
+2. **Database.** Apply migrations 024 to 027 in `supabase/migrations`, in order, before the website is deployed. Without them, route reports, bus times, the coin shop and the admin lists answer with an error, and daily counts are lost without a message.
 3. **Email.** In Supabase, Authentication, set up custom SMTP (Resend) with a verified sending domain. Supabase's own mailer sends only to the project's team.
 4. **Email templates.** The app asks for a code, so both templates must contain it:
    - Confirm signup: `<h2>Confirm your email</h2><p>Your HopLane code is <strong>{{ .Token }}</strong>. Enter it in the app.</p>`
    - Reset password: `<h2>Reset your password</h2><p>Your HopLane code is <strong>{{ .Token }}</strong>. If you didn't ask for it, ignore this email.</p>`
 5. **Confirm email.** Switch it on in Authentication, Sign In / Providers, Email. Do this after step 4 is tested, or new people can't get in. Existing accounts are not affected.
-6. **Test** sign-up, a wrong code, a new code and a password reset with an address outside the team.
+6. **Coin shop.** Check the prices in `/admin` and set the stock once the items are in hand. Until then the shop shows "Not in stock yet".
+7. **Test** sign-up, a wrong code, a new code and a password reset with an address outside the team.
 
 ## A separate production database
 

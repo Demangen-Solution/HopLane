@@ -21,8 +21,17 @@ type Stop = {
   sequence: number;
   stops: { name: string } | { name: string }[] | null;
 };
+// The Google Play build has no permission for tracking in the background.
+const trackingOff = process.env.EXPO_PUBLIC_DRIVER_TRACKING === "off";
 export default function VerifiedDriver() {
   const { profile, session } = useAuth();
+  if (trackingOff)
+    return (
+      <View style={s.empty}>
+        <Text style={{ textAlign: "center" }}>This version of HopLane is for passengers. Drivers need the app from hoplane.demangen.com. Remove this one first.</Text>
+        <Link href="/plan" style={ui.link}>Plan a trip</Link>
+      </View>
+    );
   if (!supabase || !session || profile?.role !== "driver")
     return (
       <View style={s.empty}>
