@@ -6,13 +6,17 @@ import Page from "../src/ui/Page";
 import { ui } from "../src/ui/styles";
 import { color, font } from "../src/ui/theme";
 import { fareText } from "../src/routes/planTrips";
-import { board, cancel, getOff } from "../src/routes/trip";
-import { setTrip, useTrip } from "../src/routes/tripStore";
+import { getOff } from "../src/routes/trip";
+import BusTimesNote from "../src/routes/BusTimesNote";
+import { beginWait, boardNow, cancelTrip, setTrip, useTrip } from "../src/routes/tripStore";
 import Points from "../src/rewards/Points";
+import ReportRoute from "../src/beta/ReportRoute";
+import { useAuth } from "../src/auth/AuthProvider";
 import ShareTrip from "../src/family/ShareTrip";
 import { stopListedShare } from "../src/family/api";
 export default function TripScreen() {
   const trip = useTrip();
+  const { member } = useAuth();
   if (!trip)
     return (
       <View style={s.empty}>
@@ -54,12 +58,20 @@ export default function TripScreen() {
               {[!ride.official && "Unconfirmed route.", ride.note].filter(Boolean).join(" ")}
             </Text>
           )}
-          <Pressable accessibilityRole="button" onPress={() => setTrip(trip.aboard ? getOff(trip) : board(trip))} style={ui.button}>
+          {!trip.aboard && member && <BusTimesNote ride={ride} />}
+          {!trip.aboard && member && (trip.wait ? (
+            <Text>Waiting since {new Date(trip.wait.since).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}. Tap below when you get on.</Text>
+          ) : (
+            <Pressable accessibilityRole="button" onPress={beginWait} style={[ui.button, ui.secondary]}>
+              <Text style={ui.secondaryText}>I'm at {ride.from}, waiting</Text>
+            </Pressable>
+          ))}
+          <Pressable accessibilityRole="button" onPress={() => (trip.aboard ? setTrip(getOff(trip)) : boardNow())} style={ui.button}>
             <Text style={ui.buttonText}>
               {!trip.aboard ? `I'm on ${ride.code}` : last ? "I've arrived" : `I got off at ${ride.to}`}
             </Text>
           </Pressable>
-          <Text style={ui.note}>You move this trip along yourself. HopLane isn't tracking you or the bus.</Text>
+          <Text style={ui.note}>You move this trip along yourself. HopLane isn't tracking you. Your taps tell other riders when a bus was here, without your name.</Text>
         </View>
       )}
       {trip.status === "arrived" && (
@@ -68,7 +80,7 @@ export default function TripScreen() {
           {trip.pointsId ? (
             <Points tripId={trip.pointsId} />
           ) : (
-            <Text style={ui.note}>This trip wasn't registered online when it started, so it earns no points.</Text>
+            <Text style={ui.note}>This trip wasn't registered online when it started, so it earns no coins.</Text>
           )}
           <Link href="/plan" replace style={ui.link}>Plan another trip</Link>
         </View>
@@ -101,6 +113,7 @@ export default function TripScreen() {
         {ride.stops.map((stop, i) => (
           <Text key={i} style={i === 0 || i === ride.stops.length - 1 ? ui.title : undefined}>{stop}</Text>
         ))}
+        {member && <ReportRoute key={`${ride.id} ${ride.from} ${ride.to}`} code={ride.code} from={ride.from} to={ride.to} />}
       </View>
       {trip.status === "active" && (
         <ShareTrip key={trip.pointsId} tripId={trip.pointsId} done={steps.filter((step) => step.done).length} total={steps.length} />
@@ -111,7 +124,7 @@ export default function TripScreen() {
           onPress={() => {
             // If this can't reach the server, the link still ends at its own expiry.
             if (trip.pointsId) void stopListedShare(trip.pointsId, new AbortController().signal).catch(() => {});
-            setTrip(cancel(trip));
+            cancelTrip();
           }}
           style={[ui.button, ui.secondary]}>
           <Text style={ui.secondaryText}>Cancel journey</Text>

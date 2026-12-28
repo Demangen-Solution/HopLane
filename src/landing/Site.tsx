@@ -2,7 +2,7 @@ import React, { useRef } from "react";
 import { useRouter } from "expo-router";
 import { Mark, Tagline } from "./art";
 import "./site.css";
-type Path = "/" | "/plan" | "/for-drivers" | "/about" | "/account";
+type Path = "/" | "/plan" | "/for-drivers" | "/about" | "/account" | "/privacy" | "/terms";
 /** A real link that still changes page without a full reload. */
 export function Go({ to, className, children, current }: { to: Path; className?: string; children: React.ReactNode; current?: boolean }) {
   const router = useRouter();
@@ -54,6 +54,8 @@ export function Site({ page, children, scroller }: { page: Path; children: React
             <Go to="/plan">Open the planner</Go>
             <Go to="/for-drivers">For drivers</Go>
             <Go to="/about">About HopLane</Go>
+            <Go to="/privacy">Privacy</Go>
+            <Go to="/terms">Terms</Go>
           </nav>
           <p>Made in Karachi. Routes marked unconfirmed come from riders' lists, so ask the conductor before you board.</p>
         </div>

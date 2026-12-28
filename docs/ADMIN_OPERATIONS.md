@@ -16,6 +16,12 @@ The operator must independently verify real source permissions, observed stop lo
 
 `src/admin/AdminOperations.tsx` exports a self-contained React Native component. Mount from the admin route or tab after connecting the shared authenticated account/profile provider. Pass `role` from the server profile and an adapter `rpc(name,args) => supabase.rpc(name,args)` (normal user session only). It is intentionally not available with a missing backend or missing administrator session. It offers seven narrow operations and asks the operator to review before saving, with returned identifiers copyable via the native text selection on supported platforms. The panel does not require a service role key, direct database writes, or a different authentication system.
 
+## Lists and corrections
+
+Migration 027 adds a list of the live routes with their stops, buses and drivers, and fills the ids into the form. From it an admin can take a driver off a bus, switch a bus off (both end a running shift), and take a published route offline to rename it, remove its last stop or change its fare. A route stays online while a trip or a shift uses it.
+
+The coin shop panel sets prices and stock and closes orders: [REWARDS.md](REWARDS.md).
+
 ## Verification
 
 `node supabase/tests/admin.check.mjs` uses the local PGlite/PostGIS and auth shim dependencies from the core migration tests. It does not call Supabase or real providers. Integration against a disposable actual Supabase environment, auth session routing, and browser/device interaction remain required.

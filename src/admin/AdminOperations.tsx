@@ -1,7 +1,10 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { parseOperatingRules } from "./operatingRules";
+import BetaOverview from "./BetaOverview";
+import Fleet from "./Fleet";
+import ShopOrders from "./ShopOrders";
 import { parseSharedPublish } from "./sharedGuidance";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../ui/text";
 import Page from "../ui/Page";
 import { ui } from "../ui/styles";
@@ -12,7 +15,7 @@ export type AdminRpc = (
   name: string,
   args: Record<string, unknown>,
 ) => Promise<{ data: unknown; error: { message: string } | null }>;
-type Action =
+export type Action =
   | "route"
   | "stop"
   | "append"
@@ -237,6 +240,21 @@ export function AdminOperations({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [confirmation, setConfirmation] = useState(false);
+  const [version, setVersion] = useState(0);
+  const page = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const form = useRef<React.ComponentRef<typeof View>>(null);
+  function choose(next: Action, filled: Record<string, string> = {}) {
+    setAction(next);
+    setValues(filled);
+    setConfirmation(false);
+    setNotice("");
+  }
+  /** From the list above the form: open it with the ids filled in. */
+  function pick(next: Action, filled: Record<string, string>) {
+    choose(next, filled);
+    const content = page.current?.getInnerViewRef() as unknown as React.ComponentRef<typeof View> | null;
+    if (content) form.current?.measureLayout(content, (_x, y) => page.current?.scrollTo({ y: Math.max(0, y - 12), animated: true }), () => {});
+  }
   if (role !== "admin" || !rpc)
     return (
       <View style={ui.panel}>
@@ -267,6 +285,7 @@ export function AdminOperations({
             : ""),
       );
       setConfirmation(false);
+      setVersion((n) => n + 1);
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Operation failed.");
       setConfirmation(false);
@@ -276,6 +295,7 @@ export function AdminOperations({
   }
   return (
     <Page
+      scrollRef={page}
       header={
         <>
           <Text accessibilityRole="header" style={ui.heading}>
@@ -289,6 +309,9 @@ export function AdminOperations({
         </>
       }
     >
+      <BetaOverview rpc={rpc} />
+      <ShopOrders rpc={rpc} />
+      <Fleet rpc={rpc} version={version} onPick={pick} />
       <View style={s.actions}>
         {(Object.keys(fields) as Action[]).map((a) => (
           <Pressable
@@ -296,12 +319,7 @@ export function AdminOperations({
             accessibilityRole="button"
             aria-selected={a === action}
             disabled={busy}
-            onPress={() => {
-              setAction(a);
-              setValues({});
-              setConfirmation(false);
-              setNotice("");
-            }}
+            onPress={() => choose(a)}
             style={[s.action, a === action ? s.selected : null]}
           >
             <Text style={a === action ? s.white : s.buttonText}>
@@ -310,7 +328,7 @@ export function AdminOperations({
           </Pressable>
         ))}
       </View>
-      <View style={ui.panel}>
+      <View ref={form} style={ui.panel}>
         <Text style={ui.title}>{titles[action]}</Text>
         {fields[action].map((f) => (
           <View key={f.key}>

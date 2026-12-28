@@ -6,7 +6,12 @@ import { ui } from "../src/ui/styles";
 import { color } from "../src/ui/theme";
 import { useAuth } from "../src/auth/AuthProvider";
 import { supabase } from "../src/auth/client";
-import { AdminOperations } from "../src/admin/AdminOperations";
+import { AdminOperations, type AdminRpc } from "../src/admin/AdminOperations";
+const rpc: AdminRpc = async (name, args) => {
+  if (!supabase) return { data: null, error: { message: "Not connected." } };
+  const { data, error } = await supabase.rpc(name, args);
+  return { data, error };
+};
 export default function Admin() {
   const { profile } = useAuth();
   if (!supabase || profile?.role !== "admin")
@@ -16,14 +21,10 @@ export default function Admin() {
         <Link href="/account" style={ui.link}>Open account</Link>
       </View>
     );
-  const client = supabase;
   return (
     <AdminOperations
       role={profile.role}
-      rpc={async (name, args) => {
-        const { data, error } = await client.rpc(name, args);
-        return { data, error };
-      }}
+      rpc={rpc}
     />
   );
 }

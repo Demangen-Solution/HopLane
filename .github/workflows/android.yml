@@ -14,6 +14,14 @@ on:
         description: "Development publishable key (public value), if the repository variable is not set"
         type: string
         default: ''
+      release_signing:
+        description: "Sign with HopLane's own key (repository secrets) instead of Expo's test key"
+        type: boolean
+        default: false
+      play_store:
+        description: "Build the Google Play bundle: no driver tracking, no background location. Needs release_signing"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -24,7 +32,12 @@ jobs:
       EXPO_PUBLIC_SUPABASE_URL: ${{ inputs.dev_backend && (inputs.dev_url || vars.HOPLANE_DEV_SUPABASE_URL) || '' }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ inputs.dev_backend && (inputs.dev_publishable_key || vars.HOPLANE_DEV_SUPABASE_PUBLISHABLE_KEY) || '' }}
       EXPO_PUBLIC_FAMILY_SHARE_WEB_URL: ${{ inputs.dev_backend && 'https://hoplane.demangen.com' || '' }}
+      HOPLANE_STORE: ${{ inputs.play_store && '1' || '' }}
+      EXPO_PUBLIC_DRIVER_TRACKING: ${{ inputs.play_store && 'off' || '' }}
     steps:
+      - name: Check the choices
+        if: inputs.play_store && !inputs.release_signing
+        run: echo "Google Play refuses a test-signed bundle. Turn on release_signing too."; exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -44,10 +57,39 @@ jobs:
       - run: npx expo prebuild --platform android --no-install
         env:
           CI: '1'
-      - name: Build bundled release-like APK with Expo test signing
+      - name: Prepare HopLane's signing key
+        if: inputs.release_signing
+        env:
+          KEYSTORE: ${{ secrets.HOPLANE_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.HOPLANE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then echo "Add HOPLANE_KEYSTORE_BASE64 and HOPLANE_KEYSTORE_PASSWORD to the repository secrets first. See docs/ANDROID_SIGNING.md."; exit 1; fi
+          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/hoplane.keystore"
+          # Gradle reads these for every release build, and the password stays off the command line.
+          mkdir -p ~/.gradle
+          {
+            echo "android.injected.signing.store.file=$RUNNER_TEMP/hoplane.keystore"
+            echo "android.injected.signing.store.password=$PASSWORD"
+            echo "android.injected.signing.key.alias=hoplane"
+            echo "android.injected.signing.key.password=$PASSWORD"
+          } >> ~/.gradle/gradle.properties
+      - name: Build the Google Play bundle
+        if: inputs.play_store
+        run: |
+          chmod +x gradlew && ./gradlew bundleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          unzip -l app/build/outputs/bundle/release/app-release.aab | grep -q "base/assets/index.android.bundle"
+          manifests="$(find app/build/intermediates -path '*merged_manifest*elease*' -name AndroidManifest.xml)"
+          test -n "$manifests"
+          if grep -l "ACCESS_BACKGROUND_LOCATION" $manifests; then echo "The store build still asks for background location"; exit 1; fi
+          jarsigner -verify app/build/outputs/bundle/release/app-release.aab | tee signed.txt
+          grep -q "jar verified" signed.txt
+        working-directory: android
+      - name: Build bundled release APK
+        if: ${{ !inputs.play_store }}
         run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -Pexpo.useLegacyPackaging=true
         working-directory: android
       - name: Verify embedded JS bundle and APK signature
+        if: ${{ !inputs.play_store }}
         run: |
           python - <<'PY'
           from zipfile import ZipFile
@@ -61,10 +103,16 @@ jobs:
           PY
           signer="$(find "${ANDROID_HOME:?Android SDK missing}/build-tools" -type f -name apksigner | sort -V | tail -n1)"
           test -x "$signer"
-          "$signer" verify android/app/build/outputs/apk/release/app-release.apk
+          "$signer" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | tee certs.txt
+          if [ "${{ inputs.release_signing }}" = "true" ] && grep -q "CN=Android Debug" certs.txt; then echo "Still signed with the test key"; exit 1; fi
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/hoplane.keystore" ~/.gradle/gradle.properties
       - uses: actions/upload-artifact@v4
         with:
           name: hoplane-standalone-test-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 7

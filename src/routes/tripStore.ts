@@ -2,7 +2,8 @@ import { useEffect, useSyncExternalStore } from "react";
 import { offlineStorage } from "../offline/storage";
 import { startPoints } from "../rewards/points";
 import type { BusTrip } from "./planTrips";
-import { readTrip, startTrip } from "./trip";
+import { reportBoarding, startWait, stopWait } from "./busTimes";
+import { board, cancel, readTrip, startTrip, waitHere } from "./trip";
 import type { Trip } from "./trip";
 const key = "hoplane:trip:v1";
 let trip: Trip | null = null, loaded = false;
@@ -32,6 +33,29 @@ function register() {
 export function beginTrip(plan: BusTrip) {
   setTrip(startTrip(plan));
   register();
+}
+export function beginWait() {
+  if (!trip || trip.wait || trip.aboard) return;
+  const since = Date.now(), ride = trip.plan.rides[trip.ride];
+  setTrip(waitHere(trip, since));
+  void startWait(ride)
+    .then((id) => {
+      if (!id) return;
+      // They may have boarded or cancelled before the answer came.
+      if (trip?.wait?.since === since) setTrip({ ...trip, wait: { since, id } });
+      else stopWait(id);
+    })
+    .catch(() => {});
+}
+export function boardNow() {
+  if (!trip || trip.status !== "active" || trip.aboard) return;
+  reportBoarding(trip.plan.rides[trip.ride], trip.wait?.id);
+  setTrip(board(trip));
+}
+export function cancelTrip() {
+  if (!trip) return;
+  if (trip.wait?.id) stopWait(trip.wait.id);
+  setTrip(cancel(trip));
 }
 async function load() {
   if (loaded) return;

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { AppState, Platform } from "react-native";
 import type { Session } from "@supabase/supabase-js";
 import { supabase, authConfigured } from "./client";
+import { markActive } from "../beta/api";
 import { offlineStorage } from "../offline/storage";
 import {
   keepsLoadedProfile,
@@ -88,6 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const client = supabase;
     if (!client || !userId) return;
+    void markActive(userId).catch(() => {});
     let cancelled = false;
     // A failed background re-check keeps this account's last verified profile;
     // the server still authorizes every action on its own.
